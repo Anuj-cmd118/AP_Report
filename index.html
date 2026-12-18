@@ -232,8 +232,8 @@ input.cl{width:72px;font:inherit;font-size:14px;text-align:center;border:1px sol
         <li>Each ticket is counted once. Franchises with no calls over 3 days are not shown.</li>
         <li>Each franchise sits under the executive it belongs to, even if the portal maps it to someone else.</li>
         <li><b>Dealer defective</b></li>
-        <li>Built from the same pending calls Excel. It counts both types: Dealer Defective Request and Dealer Defective Service Order. Upload the pending file in either box and both reports fill in.</li>
-        <li>Calls are grouped into the Vizag and Godavari clusters, with a cluster total and a grand total; an Exe column shows which executive handles each franchise. Each column is the month the call was booked (Call Book Date), per type, plus a Total. Months come from the file. Soft closure and cancellation verification calls are left out, as in the pending report.</li>
+        <li>Built from the same pending calls Excel. It counts both types, Dealer Defective Request and Dealer Defective Service Order, together in one table, and each ticket is counted once. Upload the pending file in either box and both reports fill in.</li>
+        <li>Calls are grouped into the Vizag and Godavari clusters, with a cluster total and a grand total; an Exe column shows which executive handles each franchise. Each column is the month the call was booked (Call Book Date), plus a Total. Months come from the file. Soft closure and cancellation verification calls are left out, as in the pending report.</li>
         <li><b>Customer satisfaction (CSS)</b></li>
         <li>Each ticket is counted once. CSS % is Promoters % (Happy) minus Detractors % (Not Happy). “Responses for 95%” is how many more Happy responses are needed to reach a CSS of 95%; it shows 0 once you are already at or above 95%.</li>
         <li><b>Negative response (NR)</b></li>
@@ -398,30 +398,34 @@ function buildPending(a,{i:hi,h}){
   return {out,strays,total:recs.length+" calls"};
 }
 function bookMonth(v){
-  let y,m;
-  if(typeof v==="number"&&v>20000){const d=new Date(Math.round((v-25569)*864e5));y=d.getUTCFullYear();m=d.getUTCMonth()+1}
-  else{const x=String(v).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(!x)return null;m=+x[1];y=+x[3]}
-  return {key:y*100+m,label:MN[m-1]+" "+y};
+  let y,m,ts;
+  if(typeof v==="number"&&v>20000){ts=Math.round((v-25569)*864e5);const d=new Date(ts);y=d.getUTCFullYear();m=d.getUTCMonth()+1}
+  else{const x=String(v).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}):?(\d{2})?\s*([AP]M)?)?/i);if(!x)return null;m=+x[1];y=+x[3];
+    let hh=+(x[4]||0);if(x[7]){hh=hh%12+(/p/i.test(x[7])?12:0)}
+    ts=Date.UTC(y,m-1,+x[2],hh,+(x[5]||0),+(x[6]||0))}
+  return {key:y*100+m,label:MN[m-1]+" "+y,ts};
 }
 function buildDD(a,{i:hi,h}){
   const ix=n=>h.indexOf(n);
   const miss=["franchise name","ticket no","call type","call book date","service executive name","pending reason"].filter(n=>ix(n)<0);
   if(miss.length) throw new Error("Missing column: "+miss.join(", ")+".");
-  const pi=ix("pincode"),seen=new Set(),recs=[],mset={};
+  const pi=ix("pincode"),ci=ix("customer code"),mi=ix("model"),si=ix("serial number"),seen=new Set(),all0=[],mset={};
   for(const r of a.slice(hi+1)){
     const t=String(r[ix("ticket no")]).trim(); if(!t||seen.has(t)) continue; seen.add(t);
     const ty=DD_TYPES.indexOf(norm(r[ix("call type")])); if(ty<0) continue;
     if(SKIP_REASONS.includes(norm(r[ix("pending reason")]))) continue;
     const mo=bookMonth(r[ix("call book date")]); if(!mo) continue;
-    mset[mo.key]=mo.label;
-    recs.push({f:r[ix("franchise name")],k:fkey(r[ix("franchise name")]),e:norm(r[ix("service executive name")]),mk:mo.key,ty,p:pi<0?"":String(r[pi]).slice(0,3)});
+    const dk=[norm(r[ci<0?0:ci]),norm(r[mi<0?0:mi]),norm(r[si<0?0:si])];
+    all0.push({f:r[ix("franchise name")],k:fkey(r[ix("franchise name")]),e:norm(r[ix("service executive name")]),mk:mo.key,ts:mo.ts,ty,p:pi<0?"":String(r[pi]).slice(0,3),dk:(ci<0||mi<0||!dk[0]||!dk[1])?"":[fkey(r[ix("franchise name")]),ty,...dk].join("|")});
   }
-  if(!recs.length) throw new Error("No dealer defective calls found in this file.");
+  if(!all0.length) throw new Error("No dealer defective calls found in this file.");
+  const recs=all0;
+  recs.forEach(r=>mset[r.mk]=MN[r.mk%100-1]+" "+Math.floor(r.mk/100));
   const months=Object.keys(mset).map(Number).sort((x,y)=>x-y).map(k=>({key:k,label:mset[k]}));
   const nm=pickNames(recs),used=new Set(),all=[];
   const pcn={};recs.forEach(r=>{if(/^\d{3}$/.test(r.p)){const o=pcn[r.k]=pcn[r.k]||{};o[r.p]=(o[r.p]||0)+1}});
   const clOf=k=>{if(DD_CLUSTER[k])return DD_CLUSTER[k];const o=pcn[k];if(!o)return"Other";const q=Object.entries(o).sort((x,y)=>y[1]-x[1])[0][0];return["530","531","532","535"].includes(q)?"Vizag":["533","534"].includes(q)?"Godavari":"Other"};
-  const cnt=m=>[0,1].flatMap(ty=>{const x=m.filter(r=>r.ty===ty);return [...months.map(mo=>x.filter(r=>r.mk===mo.key).length),x.length]});
+  const cnt=m=>[...months.map(mo=>m.filter(r=>r.mk===mo.key).length),m.length];
   EXECS.forEach(([label,en,list],ei)=>{
     for(const f of list){
       const k=fkey(f);
@@ -433,7 +437,7 @@ function buildDD(a,{i:hi,h}){
   const clusters=["Vizag","Godavari","Other"].map(label=>({label,subs:all.filter(s=>s.cl===label).sort((p,q)=>p.f.toLowerCase()<q.f.toLowerCase()?-1:1)})).filter(c=>c.subs.length);
   const strays={};
   recs.filter(r=>!used.has(r)&&EXECS.some(x=>x[1]===r.e)&&!IGNORE.includes(r.k)).forEach(r=>strays[r.f]=(strays[r.f]||0)+1);
-  return {clusters,months,strays,total:recs.length+" dealer defective calls",range:rangeOf(a)};
+  return {clusters,months,strays,total:recs.length+" dealer defective calls",range:rangeOf(a),src:{a,H:{i:hi,h}}};
 }
 function buildAppt(a,{i:hi,h}){
   const ix=n=>h.indexOf(n);
@@ -500,18 +504,18 @@ function visRows(){
 }
 function ddHead(){
   const M=DD.months.map(m=>m.label),n=M.length+1;
-  return {top:[["Cluster / Franchise",1,2],["Exe",1,2],["Dealer Defective Request",n,1],["Dealer Defective Service Order",n,1],["Total",1,2]],sub:[...M,"Total",...M,"Total"]};
+  return {top:[["Cluster / Franchise",1,2],["Exe",1,2],["Dealer Defective",n,1]],sub:[...M,"Total"]};
 }
 function ddRows(){
-  const n=DD.months.length+1,out=[],G=Array(2*n).fill(0),gt=c=>c[n-1]+c[2*n-1];
+  const n=DD.months.length+1,out=[],G=Array(n).fill(0);
   DD.clusters.forEach(c=>{
     const subs=c.subs.filter(s=>sel===""||s.ei===sel); if(!subs.length) return;
-    const tot=Array(2*n).fill(0); subs.forEach(s=>s.c.forEach((x,i)=>tot[i]+=x));
-    out.push({k:"x",v:["Cluster: "+c.label.toUpperCase(),"",...tot,gt(tot)]});
-    subs.forEach(s=>out.push({k:"r",v:[s.f,SHORT[s.ei],...s.c,gt(s.c)]}));
+    const tot=Array(n).fill(0); subs.forEach(s=>s.c.forEach((x,i)=>tot[i]+=x));
+    out.push({k:"x",v:["Cluster: "+c.label.toUpperCase(),"",...tot]});
+    subs.forEach(s=>out.push({k:"r",v:[s.f,SHORT[s.ei],...s.c]}));
     tot.forEach((x,i)=>G[i]+=x);
   });
-  out.push({k:"t",v:[sel===""?"Grand Total":SHORT[sel]+" total","",...G,gt(G)]});
+  out.push({k:"t",v:[sel===""?"Grand Total":SHORT[sel]+" total","",...G]});
   return out;
 }
 function renderDD(){
@@ -528,10 +532,10 @@ function renderDD(){
 }
 function canvasDD(){
   const ln="#000",y="#ffff00",H=ddHead(),hd=(t,l)=>({t,b:1,bg:y,line:ln,l});
-  const nc=H.sub.length+3,row0=Array(nc).fill(0).map(()=>hd("")),row1=Array(nc).fill(0).map(()=>hd(""));
+  const nc=H.sub.length+2,row0=Array(nc).fill(0).map(()=>hd("")),row1=Array(nc).fill(0).map(()=>hd(""));
   H.sub.forEach((x,j)=>row1[j+2]=hd(x));
   const cells=[row0,row1,...ddRows().map(({k,v})=>v.map((x,j)=>({t:String(x===0&&k==="r"&&j>1?"":x),b:k!=="r",bg:{x:"#e6b8b7",t:y,r:"#fff"}[k],line:ln,l:j===0})))];
-  const W=[330,64,...H.sub.map(()=>66),84];
+  const W=[330,64,...H.sub.map(()=>84)];
   const cv=draw(W,24,15,cells),g=cv.getContext("2d"),S=2;
   let col=0;
   H.top.forEach(([text,cs,rs])=>{
@@ -770,11 +774,11 @@ $("xls").onclick=()=>{
   if(kind==="css"||kind==="nr"){xlsRep();return}
   let ws;
   if(kind==="dd"){
-    const H=ddHead(),n=H.sub.length/2,c1=2,c2=2+n,ct=2+2*n;
-    const r0=Array(H.sub.length+3).fill("");r0[0]="Cluster / Franchise";r0[1]="Exe";r0[c1]="Dealer Defective Request";r0[c2]="Dealer Defective Service Order";r0[ct]="Total";
-    ws=XLSX.utils.aoa_to_sheet([r0,["","",...H.sub,""],...ddRows().map(r=>r.v)]);
-    ws["!merges"]=[{s:{r:0,c:c1},e:{r:0,c:c1+n-1}},{s:{r:0,c:c2},e:{r:0,c:c2+n-1}},{s:{r:0,c:0},e:{r:1,c:0}},{s:{r:0,c:1},e:{r:1,c:1}},{s:{r:0,c:ct},e:{r:1,c:ct}}];
-    ws["!cols"]=[{wch:46},{wch:9},...Array(H.sub.length+1).fill({wch:11})];
+    const H=ddHead(),n=H.sub.length;
+    const r0=Array(n+2).fill("");r0[0]="Cluster / Franchise";r0[1]="Exe";r0[2]="Dealer Defective";
+    ws=XLSX.utils.aoa_to_sheet([r0,["","",...H.sub],...ddRows().map(r=>r.v)]);
+    ws["!merges"]=[{s:{r:0,c:2},e:{r:0,c:1+n}},{s:{r:0,c:0},e:{r:1,c:0}},{s:{r:0,c:1},e:{r:1,c:1}}];
+    ws["!cols"]=[{wch:46},{wch:9},...Array(H.sub.length).fill({wch:11})];
     const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"Report");
     XLSX.writeFile(wb,base()+stamp()+".xlsx");return;
   }
