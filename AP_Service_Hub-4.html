@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AP Service Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --navy:#0b1730;--navy-2:#13233f;--navy-3:#1c3050;
+  --accent:#2563eb;--accent-2:#1d4ed8;--accent-soft:#e8effd;
+  --bg:#f2f5fa;--card:#fff;--ink:#0f172a;--mute:#64748b;--line:#e2e8f0;
+  --ok:#16a34a;--bad:#c0392b;
+  --r:12px;--shadow:0 1px 2px rgba(15,23,42,.05),0 4px 16px rgba(15,23,42,.05);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+
+/* ---------- shell ---------- */
+.app{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
+.side{background:linear-gradient(180deg,var(--navy),var(--navy-2));color:#cbd5e5;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;padding:22px 14px 16px}
+.brand{display:flex;align-items:center;gap:12px;padding:2px 10px 22px}
+.logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#3b82f6,#1d4ed8);display:grid;place-items:center;box-shadow:0 4px 14px rgba(37,99,235,.45)}
+.logo svg{width:20px;height:20px;stroke:#fff}
+.brand b{display:block;color:#fff;font-size:15px;font-weight:700;letter-spacing:.2px;line-height:1.2}
+.brand span{font-size:11.5px;color:#8fa2c2}
+.nav-h{font-size:10.5px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:#6f84a8;padding:6px 12px 8px}
+.nav{display:flex;flex-direction:column;gap:3px}
+.nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:9px;color:#cbd5e5;text-decoration:none;font-weight:500;font-size:14px;position:relative;transition:background .15s,color .15s}
+.nav a svg{width:18px;height:18px;flex:none;stroke:currentColor;opacity:.9}
+.nav a:hover{background:rgba(255,255,255,.07);color:#fff}
+.nav a.on{background:var(--navy-3);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.nav a.on::before{content:"";position:absolute;left:-14px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:#60a5fa}
+.nav a:focus-visible,.btn:focus-visible,.up:focus-within,select:focus-visible,input:focus-visible{outline:3px solid #93b4f5;outline-offset:2px}
+.sub-nav{margin:2px 0 6px 30px;display:flex;flex-direction:column;gap:1px;border-left:1px solid rgba(255,255,255,.1)}
+.sub-nav a{padding:6px 12px;font-size:12.5px;color:#9fb1cf;font-weight:400;border-radius:6px}
+.sub-nav a::before{display:none!important}
+.side-foot{margin-top:auto;padding:14px 10px 0;border-top:1px solid rgba(255,255,255,.08);font-size:11.5px;color:#7f93b5;line-height:1.5}
+.side-foot b{color:#b9c6dd;font-weight:600}
+
+.main{min-width:0;display:flex;flex-direction:column}
+.top{display:none}
+.page{width:100%;max-width:1240px;margin:0 auto;padding:30px 32px 64px}
+.view{display:none}.view.on{display:block}
+.ph{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.ph h1{margin:0;font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-.2px}
+.ph p{margin:4px 0 0;color:var(--mute);max-width:68ch}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--accent-soft);color:var(--accent-2)}
+
+/* ---------- generic ---------- */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:18px 20px;margin-bottom:16px}
+.panel h3{margin:0 0 12px;font-size:13px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.8px}
+.btn{font:inherit;font-size:13.5px;font-weight:600;padding:9px 15px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer;transition:background .15s,border-color .15s}
+.btn:hover{background:var(--accent-2);border-color:var(--accent-2)}
+.btn.alt{background:#fff;color:var(--ink);border-color:var(--line)}
+.btn.alt:hover{background:#f6f8fc;border-color:#cbd5e1}
+.btn.sm{padding:6px 11px;font-size:12.5px}
+select,input[type=text],input:not([type]){font:inherit;font-size:14px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);min-width:0}
+select:hover,input:hover{border-color:#cbd5e1}
+.sel{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.note.err,#msg.err{color:var(--bad);font-weight:600}
+#msg{margin:0 0 14px;min-height:1.4em;font-size:13.5px;color:var(--mute)}
+
+/* ---------- home: upload cards ---------- */
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:6px}
+.card{background:var(--card);border:1.5px dashed #c7d2e3;border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:10px;min-height:168px;transition:border-color .15s,box-shadow .15s,background .15s}
+.card:hover{border-color:#93b4f5}
+.card.over,.card:focus-within{border-color:var(--accent);background:#f8fbff}
+.card.loaded{border-style:solid;border-color:#cfe3d6;background:linear-gradient(180deg,#fff,#f7fcf9)}
+.card.active{border:1.5px solid var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+.ci{width:34px;height:34px;border-radius:9px;background:var(--accent-soft);display:grid;place-items:center;color:var(--accent-2)}
+.ci svg{width:18px;height:18px;stroke:currentColor}
+.card.loaded .ci{background:#dcf3e4;color:var(--ok)}
+.ct{font-weight:600;line-height:1.3;font-size:14.5px}
+.ct small{display:block;font-weight:400;color:var(--mute);font-size:12px;margin-top:1px}
+.up{display:inline-block;align-self:flex-start;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer;font-weight:600}
+.up:hover{background:#f6f8fc}
+.up input{position:absolute;opacity:0;width:1px;height:1px}
+.cs{font-size:12.5px;color:var(--mute);word-break:break-word}
+.card .show{align-self:flex-start;margin-top:auto}
+.cstat{font-size:12.5px;color:var(--mute);margin:0}
+.card .cstat button{all:unset;cursor:pointer;color:var(--accent-2);text-decoration:underline;font-size:12.5px}
+.card .cstat button:focus-visible{outline:3px solid #93b4f5;outline-offset:2px}
+
+#out{display:none;margin-top:18px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}
+.bar .sel{margin-right:auto}
+.wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:#fff;padding:2px}
+.rules{margin-top:22px;font-size:13.5px;color:var(--mute);background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 18px}
+.rules summary{cursor:pointer;color:var(--ink);font-weight:600}
+.rules ul{padding-left:20px;margin:10px 0 4px}
+.rules li{margin:3px 0}
+
+/* report tables (kept spreadsheet-like so image/Excel exports match) */
+#tbl{border-collapse:collapse;width:100%;max-width:560px;min-width:460px;font:16px Calibri,Carlito,Arial,sans-serif;color:#000}
+#tbl td,#tbl th{border:1px solid #000;padding:3px 6px;height:26px;background:#fff}
+#tbl th{background:#ff0;text-align:center;font-weight:700}
+#tbl th:first-child,#tbl td:first-child{text-align:left}
+#tbl td+td{text-align:center;width:80px}
+#tbl tr.x td{background:#e6b8b7;font-weight:700}
+#tbl tr.t td{background:#ff0;font-weight:700}
+#tbl.appt{max-width:none;min-width:980px}
+#tbl.appt td,#tbl.appt th{border:1px solid #bfbfbf;height:24px;font-size:15px}
+#tbl.appt th{background:#d9e1f2;font-size:14px}
+#tbl.appt td+td{width:auto}
+#tbl.appt td:first-child{font-weight:700}
+#tbl.appt td:nth-child(2){text-align:left}
+#tbl.appt tr.g td{background:#d9e1f2;font-weight:700}
+#tbl.rep{max-width:none;min-width:900px}
+#tbl.rep th{background:#2e75b6;color:#fff;font-size:13px;line-height:1.2;text-align:center}
+#tbl.rep.nr th{background:#87ceeb;color:#000}
+#tbl.rep td,#tbl.rep th{border:1px solid #bfbfbf;height:24px}
+#tbl.rep td{font-size:15px}
+#tbl.rep td+td{width:auto}
+#tbl.rep th:first-child,#tbl.rep td:first-child{text-align:center}
+#tbl.rep td:nth-child(2){text-align:left}
+#tbl.rep tr.g td{font-weight:700;background:#d9e1f2}
+#tbl.dd{max-width:none;min-width:760px}
+#tbl.dd td+td{width:auto}
+#tbl.dd td,#tbl.dd th{height:24px;font-size:15px}
+#tbl.dd th{font-size:15px}
+#tbl.dd th:first-child{text-align:left}
+#tbl.dd td:nth-child(2){text-align:center}
+input.cl{width:72px;font:inherit;font-size:14px;text-align:center;border:1px solid #8a8a8a;border-radius:3px;padding:2px;background:#fff;color:#000}
+
+/* ---------- FMR mail bot ---------- */
+.grid{display:grid;gap:14px 16px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.fld{display:grid;gap:5px;font-size:12px;font-weight:600;color:var(--mute)}
+.fld input,.fld select{width:100%}
+.upl{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.upl .fn{color:var(--mute);font-size:13px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mailbox{background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.mailhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--line);background:#f8fafd;border-radius:var(--r) var(--r) 0 0}
+.mailhead b{font-size:13px}
+.mailhead span{font-size:12px;color:var(--mute)}
+#fmMail{padding:22px 24px;overflow:auto;min-height:220px;outline:none}
+#fmMail:empty::before{content:"Your mail preview will appear here once you add the Excel file.";color:#94a3b8}
+#fmMail:focus{box-shadow:inset 0 0 0 2px #cfe0fb}
+
+/* ---------- responsive ---------- */
+@media (max-width:860px){
+  .app{grid-template-columns:1fr}
+  .side{position:fixed;z-index:30;inset:0 auto 0 0;width:270px;height:100%;transform:translateX(-102%);transition:transform .2s;box-shadow:0 0 40px rgba(0,0,0,.35)}
+  body.open .side{transform:none}
+  .scrim{position:fixed;inset:0;background:rgba(8,15,30,.45);z-index:20;display:none}
+  body.open .scrim{display:block}
+  .top{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--navy);color:#fff;position:sticky;top:0;z-index:10}
+  .top button{all:unset;cursor:pointer;display:grid;place-items:center;width:36px;height:36px;border-radius:8px}
+  .top button:hover{background:rgba(255,255,255,.1)}
+  .top svg{width:22px;height:22px;stroke:#fff}
+  .top b{font-size:15px}
+  .page{padding:22px 16px 56px}
+}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</head>
+<body>
+<div class="scrim" id="scrim"></div>
+<div class="app">
+
+<aside class="side" id="side">
+  <div class="brand">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></div>
+    <div><b>AP Service Hub</b><span>IFB · Andhra Pradesh</span></div>
+  </div>
+  <div class="nav-h">Workspace</div>
+  <nav class="nav">
+    <a href="#home" data-v="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Call Reports</a>
+    <div class="sub-nav" id="subnav">
+      <a href="#home" data-go="pending">Pending calls</a>
+      <a href="#home" data-go="dd">Dealer defective</a>
+      <a href="#home" data-go="appt">Mandatory appointments</a>
+      <a href="#home" data-go="css">Customer satisfaction</a>
+      <a href="#home" data-go="nr">Negative response</a>
+    </div>
+    <a href="#fmr" data-v="fmr"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>FMR Mail Bot</a>
+  </nav>
+  <div class="side-foot"><b>Executives covered</b><br>Anil Kumar · Pandu · Sanjay<br>Runs fully in your browser. Files are never uploaded.</div>
+</aside>
+
+<div class="main">
+  <div class="top"><button id="burger" aria-label="Open menu"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><b>AP Service Hub</b></div>
+  <div class="page">
+
+  <!-- ================= HOME: CALL REPORTS ================= -->
+  <section class="view on" id="view-home">
+    <div class="ph">
+      <div>
+        <h1>Call Reports</h1>
+        <p>Upload each Excel from the portal in its own box to get a franchise-wise report for every executive. The closed calls file feeds the CSS and NR reports and is remembered until you replace it.</p>
+      </div>
+      <div class="chips"><span class="chip">Anil Kumar</span><span class="chip">Pandu</span><span class="chip">Sanjay</span></div>
+    </div>
+
+    <div id="cards">
+      <div class="card" data-k="pending"><div class="ci"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div class="ct">Pending calls</div><label class="up"><input type="file" accept=".xlsx,.xlsm,.xls"><b>Choose file</b></label><div class="cs">Not loaded</div><button class="btn alt sm show" hidden>Show report</button></div>
+      <div class="card" data-k="dd"><div class="ci"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></div><div class="ct">Dealer defective<small>Same pending calls Excel</small></div><label class="up"><input type="file" accept=".xlsx,.xlsm,.xls"><b>Choose file</b></label><div class="cs">Not loaded</div><button class="btn alt sm show" hidden>Show report</button></div>
+      <div class="card" data-k="appt"><div class="ci"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div><div class="ct">Mandatory appointments</div><label class="up"><input type="file" accept=".xlsx,.xlsm,.xls"><b>Choose file</b></label><div class="cs">Not loaded</div><button class="btn alt sm show" hidden>Show report</button></div>
+      <div class="card" data-k="css"><div class="ci"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9.5h.01M15 9.5h.01"/></svg></div><div class="ct">Customer satisfaction (CSS)</div><label class="up"><input type="file" accept=".xlsx,.xlsm,.xls"><b>Choose file</b></label><div class="cs">Not loaded</div><button class="btn alt sm show" hidden>Show report</button></div>
+      <div class="card" data-k="nr"><div class="ci"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg></div><div class="ct">Negative response (NR)</div><label class="up"><input type="file" accept=".xlsx,.xlsm,.xls"><b>Choose file</b></label><div class="cs">Not loaded</div><button class="btn alt sm show" hidden>Show report</button></div>
+      <div class="card" data-k="closedsrc"><div class="ci"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg></div><div class="ct">Closed calls<small>Soft Closure (All Status)</small></div><label class="up"><input type="file" accept=".xlsx,.xlsm,.xls"><b>Choose file</b></label><div class="cs cstat" id="cstat"></div></div>
+    </div>
+    <p id="msg" role="status"></p>
+
+    <section id="out">
+      <div class="panel" style="padding:16px 18px">
+        <div class="bar">
+          <label class="sel">Executive <select id="ex"><option value="">All executives</option></select></label>
+          <button class="btn" id="png">Download image</button>
+          <button class="btn alt" id="copy">Copy image</button>
+          <button class="btn alt" id="xls">Download Excel</button>
+        </div>
+        <div class="wrap"><table id="tbl"></table></div>
+        <p class="note" id="note"></p>
+        <p class="note" id="warn"></p>
+      </div>
+    </section>
+
+    <details class="rules">
+      <summary>What is counted</summary>
+      <ul>
+        <li><b>Pending calls</b></li>
+        <li>“> 4 Days” counts calls 4 days old or more; “> 3 days” counts 3 days old or more.</li>
+        <li>Left out: Courtesy Visit, Dealer Defective Request, and calls pending for soft closure or cancellation verification.</li>
+        <li>Each ticket is counted once. Franchises with no calls over 3 days are not shown.</li>
+        <li>Each franchise sits under the executive it belongs to, even if the portal maps it to someone else.</li>
+        <li><b>Dealer defective</b></li>
+        <li>Built from the same pending calls Excel. It counts both types: Dealer Defective Request and Dealer Defective Service Order. Upload the pending file in either box and both reports fill in.</li>
+        <li>Calls are grouped into the Vizag and Godavari clusters, with a cluster total and a grand total; an Exe column shows which executive handles each franchise. Each column is the month the call was booked (Call Book Date), per type, plus a Total. Months come from the file. Soft closure and cancellation verification calls are left out, as in the pending report.</li>
+        <li><b>Customer satisfaction (CSS)</b></li>
+        <li>Each ticket is counted once. CSS % is Promoters % (Happy) minus Detractors % (Not Happy). “Responses for 95%” is how many more Happy responses are needed to reach a CSS of 95%; it shows 0 once you are already at or above 95%.</li>
+        <li><b>Negative response (NR)</b></li>
+        <li>Each ticket in the file is counted once, by call type. NR % is the grand total divided by closed calls.</li>
+        <li>Closed calls come from the Soft Closure (All Status) Excel: tickets with status Closed or Resolved (soft closure), counted per franchise. Upload it once and it is remembered in this browser until you upload a new one or clear it. CSS excludes Courtesy Visit calls; NR counts every call type. You can also type over any closed-calls cell.</li>
+        <li>Rows are ordered by response rate (CSS) or NR % (NR) once closed calls are available.</li>
+        <li><b>Mandatory appointments</b></li>
+        <li>Each ticket is counted once by its visit status. Visit % is Visit Done divided by Grand Total; Missed % and Cancelled % are worked out the same way.</li>
+        <li>Rows are ordered by Visit %, best first. Colours run from green (good) to red (poor) in each % column.</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- ================= FMR MAIL BOT ================= -->
+  <section class="view" id="view-fmr">
+    <div class="ph">
+      <div>
+        <h1>FMR Mail Bot</h1>
+        <p>Turn the AP Parameter Dashboard into a Franchise Monthly Review mail for each franchisee. Only franchises under the three executives below are listed.</p>
+      </div>
+      <div class="chips"><span class="chip">Anil Kumar</span><span class="chip">Pandu</span><span class="chip">Sanjay</span></div>
+    </div>
+
+    <div class="panel">
+      <h3>1 · Data</h3>
+      <div class="upl">
+        <label class="up"><input type="file" id="fmFile" accept=".xlsx"><b>Choose AP Parameter Dashboard (.xlsx)</b></label>
+        <span class="fn">No file chosen</span>
+      </div>
+      <p class="note" id="fmMsg">Add the Excel file to start.</p>
+    </div>
+
+    <div class="panel">
+      <h3>2 · Pick the franchisee</h3>
+      <div class="grid">
+        <label class="fld">Executive<select id="fmEx"></select></label>
+        <label class="fld">Franchisee<select id="fmFr"></select></label>
+        <label class="fld">Month<input id="fmMon" size="8"></label>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>3 · Mail details <span style="text-transform:none;letter-spacing:0;font-weight:400">(saved per franchisee in this browser)</span></h3>
+      <div class="grid">
+        <label class="fld">Owner name<input id="fm_owner"></label>
+        <label class="fld">To<input id="fm_to"></label>
+        <label class="fld">CC<input id="fm_cc"></label>
+        <label class="fld">Your name<input id="fm_me"></label>
+      </div>
+    </div>
+
+    <div class="mailbox">
+      <div class="mailhead">
+        <div><b>Mail preview</b> <span>&nbsp;Click inside the mail to edit it.</span></div>
+        <div class="acts">
+          <button class="btn sm" id="fmCopy">Copy mail</button>
+          <button class="btn alt sm" id="fmOne">Download draft (.eml)</button>
+          <button class="btn alt sm" id="fmAll">All shown franchisees (ZIP)</button>
+        </div>
+      </div>
+      <div id="fmMail" contenteditable></div>
+    </div>
+  </section>
+
+  </div>
+</div>
+</div>
+
+<script>
+/* ===== shared executive / franchise mapping ===== */
+const EXECS=[
+["BAVISETTY M ANIL KUMAR","bavisetty m anil kumar",["BURATHAGUNTA NARESH","ESWAR MANI SERVICES","SAI RADHA SERVICES","SHIVA SHAKTHI ENTERPRISES","SRI KANIPAKA VARASIDHI VINAYAKA SERVICES","SRI LAKSHMI GANAPATHI SERVICES","SRI MALLIKARJUNA SERVICES","SRI SAI VINAYAKA SERVICES","SRI VENKATESWARA REFRIGERATION","ONESTA ELECTRONICS"]],
+["REDDI PANDU","reddi pandu",["BURATHAGUNTA NARESH","ATCHI ENTERPRISES","BALA SATYA HARINI ENTERPRISES","IMMANUEL ENTERPRISES","KIRANMAYEE NAGA BALAJI SERVICE","LAKSHMI NARASIMHA SERVICES","RAKSHANA SERVICES","SHALOM ELECTRONICS","SIRI ENTERPRISES","Sri Durga Services","SRI KARTHIKEYA SERVICES","SRI LAKSHMI ENTERPRISES","SRI LAKSHMI VINAYAKA SERVICES","SRI VENKATESWARA ELECTRONICS","VIJAYASRI SAI SERVICES"]],
+["SANJAY KUMAR S","sanjay kumar s",["BURATHAGUNTA NARESH","GANAPATHI SAI SERVICES.","NARAYANI ENTERPRISES","OM LAKSHMI NARASIMHA ENTERPRISES","SAI SAMPATH VINAYAKA SERVICES","SK ENTERPRISES","SREE JAGADEESWARI ENTERPRISES","SRI SAI BALA VIJAYA GANAPATHI SERVICES","SRI SAI VIGNESWARA SERVICES","SRI SAI VIJAYA GANAPATHI SERVICES","SRI SURYA AIR CONTROL & REFRIGERATION WO","SRI VENKATESWARA ENTERPRISES"]]
+];
+const norm=s=>String(s==null?"":s).replace(/\s+/g," ").trim().toLowerCase();
+const fkey=s=>{let k=norm(String(s).split("(")[0]).replace(/&/g,"and").replace(/[^a-z0-9]/g,"").replace(/ganapathi/g,"ganapati");return k.startsWith("srisurya")?"srisurya":k};
+const CODES={"atchienterprises": "3011844", "balasatyaharinienterprises": "3002837", "immanuelenterprises": "3011891", "kiranmayeenagabalajiservice": "3002523", "lakshminarasimhaservices": "3002960", "rakshanaservices": "3009734", "shalomelectronics": "3012848", "sirienterprises": "3009969", "sridurgaservices": "3000422", "srikarthikeyaservices": "3004739", "srilakshmienterprises": "3012402", "srilakshmivinayakaservices": "3011565", "srivenkateswaraelectronics": "3012779", "vijayasrisaiservices": "3012401", "eswarmaniservices": "3002880", "sairadhaservices": "3001230", "shivashakthienterprises": "3010953", "srikanipakavarasidhivinayakaservices": "3005170", "srilakshmiganapatiservices": "3007582", "srimallikarjunaservices": "3013511", "srisaivinayakaservices": "3006067", "srivenkateswararefrigeration": "3006626", "onestaelectronics": "3013648", "ganapatisaiservices": "3002714", "narayanienterprises": "3006633", "omlakshminarasimhaenterprises": "3013017", "saisampathvinayakaservices": "3003123", "skenterprises": "3011889", "sreejagadeeswarienterprises": "3001891", "srisaibalavijayaganapatiservices": "3012234", "srisaivigneswaraservices": "3009547", "srisaivijayaganapatiservices": "3006785", "srisurya": "1011545", "srivenkateswaraenterprises": "3013298"};
+
+</script>
+
+<script>
+/* ===== navigation ===== */
+(function(){
+  const views={home:document.getElementById('view-home'),fmr:document.getElementById('view-fmr')};
+  function go(){
+    const h=(location.hash||'#home').slice(1);const v=views[h]?h:'home';
+    for(const k in views)views[k].classList.toggle('on',k===v);
+    document.querySelectorAll('.nav a[data-v]').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
+    document.getElementById('subnav').style.display=v==='home'?'':'none';
+    document.body.classList.remove('open');window.scrollTo(0,0);
+  }
+  window.addEventListener('hashchange',go);go();
+  document.getElementById('burger').onclick=()=>document.body.classList.add('open');
+  document.getElementById('scrim').onclick=()=>document.body.classList.remove('open');
+  document.getElementById('subnav').addEventListener('click',e=>{
+    const k=e.target.dataset&&e.target.dataset.go;if(!k)return;
+    document.body.classList.remove('open');
+    const c=document.querySelector('.card[data-k="'+k+'"]');if(c)c.scrollIntoView({behavior:'smooth',block:'center'});
+  });
+})();
+</script>
+
+<script>
+/* ===== Call Reports (home) ===== */
+(function(){
+const IGNORE=["akhomecaresolutions"];
+const DD_TYPES=["dealer defective request","dealer defective service order"];
+const DD_CLUSTER={"burathaguntanaresh":"Vizag","eswarmaniservices":"Vizag","sairadhaservices":"Vizag","shivashakthienterprises":"Vizag","srikanipakavarasidhivinayakaservices":"Vizag","srilakshmiganapatiservices":"Vizag","srimallikarjunaservices":"Vizag","srisaivinayakaservices":"Vizag","onestaelectronics":"Vizag","ganapatisaiservices":"Vizag","saisampathvinayakaservices":"Vizag","sreejagadeeswarienterprises":"Vizag","srisaibalavijayaganapatiservices":"Vizag","srisaivigneswaraservices":"Vizag","srisaivijayaganapatiservices":"Vizag","srivenkateswaraenterprises":"Vizag","atchienterprises":"Godavari","balasatyaharinienterprises":"Godavari","immanuelenterprises":"Godavari","kiranmayeenagabalajiservice":"Godavari","lakshminarasimhaservices":"Godavari","rakshanaservices":"Godavari","shalomelectronics":"Godavari","sirienterprises":"Godavari","sridurgaservices":"Godavari","srikarthikeyaservices":"Godavari","srilakshmienterprises":"Godavari","srilakshmivinayakaservices":"Godavari","srivenkateswaraelectronics":"Godavari","vijayasrisaiservices":"Godavari","omlakshminarasimhaenterprises":"Godavari","skenterprises":"Godavari","srisurya":"Godavari"};
+const MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const SKIP_TYPES=["courtesy visit","dealer defective request"];
+const SKIP_REASONS=["request soft closure verification","cancellation request verification"];
+const SHORT=["Anil","Pandu","Sanjay"];
+const ASTAT=["future appt","missed appt","today appt","visit cancelled","visit done"];
+let kind="pending",rows=[],A=null,DD=null,names={},sel="";
+const $=id=>document.getElementById(id);
+const msg=(t,err)=>{const m=$("msg");m.textContent=t;m.className=err?"err":""};
+const grid=buf=>{const wb=XLSX.read(buf,{type:"array"});return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""})};
+const findHead=(a,must)=>{const i=a.findIndex(r=>{const h=r.map(norm);return must.every(m=>h.includes(m))});return i<0?null:{i,h:a[i].map(norm)}};
+function pickNames(recs){const cnt={};recs.forEach(r=>{cnt[r.k]=cnt[r.k]||{};cnt[r.k][r.f]=(cnt[r.k][r.f]||0)+1});const o={};for(const k in cnt)o[k]=Object.entries(cnt[k]).sort((x,y)=>y[1]-x[1])[0][0];return o}
+function route(buf){
+  const a=grid(buf);
+  let H=findHead(a,["ticket no","frcode","soft closure date","status"]); if(H) return {kind:"closedsrc",...buildClosed(a,H)};
+  H=findHead(a,["negative response date","ticket no"]); if(H) return {kind:"nr",...buildNR(a,H)};
+  H=findHead(a,["feedback","ticketno","frname"]); if(H) return {kind:"css",...buildCSS(a,H)};
+  H=findHead(a,["ticket no","days old"]); if(H) return {kind:"pending",...buildPending(a,H)};
+  H=findHead(a,["visit status","franchise name"]); if(H) return {kind:"appt",...buildAppt(a,H)};
+  throw new Error("This file isn’t one of the supported exports (pending calls, mandatory appointments, customer satisfaction, negative response).");
+}
+function buildPending(a,{i:hi,h}){
+  const ix=n=>h.indexOf(n);
+  const need=["franchise name","ticket no","call type","days old","service executive name","pending reason"];
+  const miss=need.filter(n=>ix(n)<0);
+  if(miss.length) throw new Error("Missing column: "+miss.join(", ")+".");
+  const seen=new Set(), recs=[];
+  for(const r of a.slice(hi+1)){
+    const t=String(r[ix("ticket no")]).trim(); if(!t||seen.has(t)) continue; seen.add(t);
+    if(SKIP_TYPES.includes(norm(r[ix("call type")]))) continue;
+    if(SKIP_REASONS.includes(norm(r[ix("pending reason")]))) continue;
+    const d=Number(r[ix("days old")]); if(isNaN(d)) continue;
+    recs.push({f:r[ix("franchise name")],k:fkey(r[ix("franchise name")]),e:norm(r[ix("service executive name")]),d});
+  }
+  if(!recs.length) throw new Error("No usable calls found in this file.");
+  names=pickNames(recs);
+  const used=new Set(), out=[["Franchise","> 4 Days","> 3 days","h"]]; let g4=0,g3=0;
+  for(const [label,en,list] of EXECS){
+    const sub=[];
+    for(const f of list){
+      const k=fkey(f);
+      const m=recs.filter(r=>k==="burathaguntanaresh"?(r.k===k&&r.e===en):r.k===k);
+      m.forEach(r=>used.add(r));
+      const c4=m.filter(r=>r.d>=4).length,c3=m.filter(r=>r.d>=3).length;
+      if(c3) sub.push([k==="burathaguntanaresh"?"BURATHAGUNTA NARESH":(names[k]||f),c4,c3,"r"]);
+    }
+    sub.sort((p,q)=>p[0].toLowerCase()<q[0].toLowerCase()?-1:1);
+    const s4=sub.reduce((s,r)=>s+r[1],0),s3=sub.reduce((s,r)=>s+r[2],0);
+    g4+=s4;g3+=s3; out.push([label,s4,s3,"x"],...sub);
+  }
+  out.push(["Grand Total",g4,g3,"t"]);
+  const strays={};
+  recs.filter(r=>r.d>=3&&!used.has(r)&&EXECS.some(x=>x[1]===r.e)&&!IGNORE.includes(r.k)).forEach(r=>strays[r.f]=(strays[r.f]||0)+1);
+  return {out,strays,total:recs.length+" calls"};
+}
+function bookMonth(v){
+  let y,m;
+  if(typeof v==="number"&&v>20000){const d=new Date(Math.round((v-25569)*864e5));y=d.getUTCFullYear();m=d.getUTCMonth()+1}
+  else{const x=String(v).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(!x)return null;m=+x[1];y=+x[3]}
+  return {key:y*100+m,label:MN[m-1]+" "+y};
+}
+function buildDD(a,{i:hi,h}){
+  const ix=n=>h.indexOf(n);
+  const miss=["franchise name","ticket no","call type","call book date","service executive name","pending reason"].filter(n=>ix(n)<0);
+  if(miss.length) throw new Error("Missing column: "+miss.join(", ")+".");
+  const pi=ix("pincode"),seen=new Set(),recs=[],mset={};
+  for(const r of a.slice(hi+1)){
+    const t=String(r[ix("ticket no")]).trim(); if(!t||seen.has(t)) continue; seen.add(t);
+    const ty=DD_TYPES.indexOf(norm(r[ix("call type")])); if(ty<0) continue;
+    if(SKIP_REASONS.includes(norm(r[ix("pending reason")]))) continue;
+    const mo=bookMonth(r[ix("call book date")]); if(!mo) continue;
+    mset[mo.key]=mo.label;
+    recs.push({f:r[ix("franchise name")],k:fkey(r[ix("franchise name")]),e:norm(r[ix("service executive name")]),mk:mo.key,ty,p:pi<0?"":String(r[pi]).slice(0,3)});
+  }
+  if(!recs.length) throw new Error("No dealer defective calls found in this file.");
+  const months=Object.keys(mset).map(Number).sort((x,y)=>x-y).map(k=>({key:k,label:mset[k]}));
+  const nm=pickNames(recs),used=new Set(),all=[];
+  const pcn={};recs.forEach(r=>{if(/^\d{3}$/.test(r.p)){const o=pcn[r.k]=pcn[r.k]||{};o[r.p]=(o[r.p]||0)+1}});
+  const clOf=k=>{if(DD_CLUSTER[k])return DD_CLUSTER[k];const o=pcn[k];if(!o)return"Other";const q=Object.entries(o).sort((x,y)=>y[1]-x[1])[0][0];return["530","531","532","535"].includes(q)?"Vizag":["533","534"].includes(q)?"Godavari":"Other"};
+  const cnt=m=>[0,1].flatMap(ty=>{const x=m.filter(r=>r.ty===ty);return [...months.map(mo=>x.filter(r=>r.mk===mo.key).length),x.length]});
+  EXECS.forEach(([label,en,list],ei)=>{
+    for(const f of list){
+      const k=fkey(f);
+      const m=recs.filter(r=>k==="burathaguntanaresh"?(r.k===k&&r.e===en):r.k===k);
+      m.forEach(r=>used.add(r));
+      if(m.length) all.push({f:k==="burathaguntanaresh"?"BURATHAGUNTA NARESH":(nm[k]||f),ei,c:cnt(m),cl:clOf(k)});
+    }
+  });
+  const clusters=["Vizag","Godavari","Other"].map(label=>({label,subs:all.filter(s=>s.cl===label).sort((p,q)=>p.f.toLowerCase()<q.f.toLowerCase()?-1:1)})).filter(c=>c.subs.length);
+  const strays={};
+  recs.filter(r=>!used.has(r)&&EXECS.some(x=>x[1]===r.e)&&!IGNORE.includes(r.k)).forEach(r=>strays[r.f]=(strays[r.f]||0)+1);
+  return {clusters,months,strays,total:recs.length+" dealer defective calls",range:rangeOf(a)};
+}
+function buildAppt(a,{i:hi,h}){
+  const ix=n=>h.indexOf(n);
+  const miss=["ticket","bse name","visit status","franchise name"].filter(n=>ix(n)<0);
+  if(miss.length) throw new Error("Missing column: "+miss.join(", ")+".");
+  const seen=new Set(), recs=[];
+  for(const r of a.slice(hi+1)){
+    const t=String(r[ix("ticket")]).trim(); if(!t||seen.has(t)) continue; seen.add(t);
+    const s=ASTAT.indexOf(norm(r[ix("visit status")])); if(s<0) continue;
+    recs.push({f:r[ix("franchise name")],k:fkey(r[ix("franchise name")]),e:norm(r[ix("bse name")]),s});
+  }
+  if(!recs.length) throw new Error("No usable appointments found in this file.");
+  names=pickNames(recs);
+  const used=new Set(),done=new Set(),out=[];
+  EXECS.forEach(([lab,en,list],ei)=>list.forEach(f=>{
+    const k=fkey(f); if(k==="burathaguntanaresh"||done.has(k)) return; done.add(k);
+    const m=recs.filter(r=>r.k===k); if(!m.length) return;
+    m.forEach(r=>used.add(r));
+    const c=[0,0,0,0,0]; m.forEach(r=>c[r.s]++);
+    out.push({exe:SHORT[ei],f:names[k]||f,c,t:m.length});
+  }));
+  out.sort((p,q)=>q.c[4]/q.t-p.c[4]/p.t||q.t-p.t);
+  const strays={};
+  recs.filter(r=>!used.has(r)&&EXECS.some(x=>x[1]===r.e)&&!IGNORE.includes(r.k)).forEach(r=>strays[r.f]=(strays[r.f]||0)+1);
+  const rg=rangeOf(a);
+  return {out,strays,total:recs.length+" appointments",range:rg};
+}
+
+/* colour scale: red - yellow - green, midpoint at the median */
+const RED=[248,105,107],YEL=[255,235,132],GRN=[99,190,123];
+const lerp=(a,b,f)=>"rgb("+a.map((x,i)=>Math.round(x+(b[i]-x)*f)).join(",")+")";
+function heat(v,arr,lowBad,avg){
+  const s=[...arr].sort((x,y)=>x-y),lo=s[0],hi=s[s.length-1],mid=avg?(lo+hi)/2:(s[Math.floor((s.length-1)/2)]+s[Math.ceil((s.length-1)/2)])/2;
+  const L=lowBad?RED:GRN,Hh=lowBad?GRN:RED;
+  if(hi===lo) return lerp(YEL,YEL,0);
+  return v<=mid?lerp(L,YEL,mid===lo?1:Math.max(0,(v-lo)/(mid-lo))):lerp(YEL,Hh,hi===mid?0:Math.min(1,(v-mid)/(hi-mid)));
+}
+const p1=v=>(v*100).toFixed(1)+"%",p0=v=>Math.round(v*100)+"%";
+function apptTable(){
+  const mk=(c,t)=>[c[4]/t,c[1]/t,c[3]/t];
+  const cols=[0,1,2].map(i=>A.out.map(r=>mk(r.c,r.t)[i]));
+  const R=sel===""?A.out:A.out.filter(r=>r.exe===SHORT[sel]),tot=[0,0,0,0,0]; R.forEach(r=>r.c.forEach((x,i)=>tot[i]+=x));
+  const T=tot.reduce((x,y)=>x+y,0);
+  const P=R.map(r=>mk(r.c,r.t));
+  const fmt=[p1,p1,p0],low=[true,false,false];
+  const head=["Exe Name","Franchise Name","Future Appt","Missed Appt","Today Appt","Visit cancelled","Visit Done","Grand Total","Visit %","Missed %","Cancelled %"];
+  const body=R.map((r,i)=>[r.exe,r.f,...r.c.map(x=>x||""),r.t,...[0,1,2].map(j=>({t:fmt[j](P[i][j]),bg:heat(P[i][j],cols[j],low[j])}))]);
+  const g=mk(tot,T);
+  const grand=[sel===""?"Grand Total":SHORT[sel]+" total","",...tot.map(x=>x),T,...[0,1,2].map(j=>({t:fmt[j](g[j]),bg:heat(g[j],cols[j],low[j])}))];
+  // order of counts: future, missed, today, cancelled, done
+  const ord=r=>[r[2],r[3],r[4],r[5],r[6]];
+  return {head,body,grand,P,g,tot,T,ord};
+}
+function renderAppt(){
+  const {head,body,grand}=apptTable(), t=$("tbl"); t.className="appt"; t.innerHTML="";
+  const add=(cells,tag,cls)=>{const tr=document.createElement("tr");if(cls)tr.className=cls;cells.forEach(c=>{const td=document.createElement(tag);const o=typeof c==="object"&&c!==null;td.textContent=o?c.t:c;if(o)td.style.background=c.bg;tr.appendChild(td)});t.appendChild(tr)};
+  add(head,"th"); body.forEach(r=>add(r,"td")); add(grand,"td","g");
+}
+function visRows(){
+  if(sel==="") return rows;
+  const lab=EXECS[sel][0],i=rows.findIndex(r=>r[3]==="x"&&r[0]===lab),o=[rows[0]];
+  for(let j=i;j>=0&&j<rows.length&&rows[j][3]!=="t"&&(j===i||rows[j][3]!=="x");j++) o.push(rows[j]);
+  return o;
+}
+function ddHead(){
+  const M=DD.months.map(m=>m.label),n=M.length+1;
+  return {top:[["Cluster / Franchise",1,2],["Exe",1,2],["Dealer Defective Request",n,1],["Dealer Defective Service Order",n,1],["Total",1,2]],sub:[...M,"Total",...M,"Total"]};
+}
+function ddRows(){
+  const n=DD.months.length+1,out=[],G=Array(2*n).fill(0),gt=c=>c[n-1]+c[2*n-1];
+  DD.clusters.forEach(c=>{
+    const subs=c.subs.filter(s=>sel===""||s.ei===sel); if(!subs.length) return;
+    const tot=Array(2*n).fill(0); subs.forEach(s=>s.c.forEach((x,i)=>tot[i]+=x));
+    out.push({k:"x",v:["Cluster: "+c.label.toUpperCase(),"",...tot,gt(tot)]});
+    subs.forEach(s=>out.push({k:"r",v:[s.f,SHORT[s.ei],...s.c,gt(s.c)]}));
+    tot.forEach((x,i)=>G[i]+=x);
+  });
+  out.push({k:"t",v:[sel===""?"Grand Total":SHORT[sel]+" total","",...G,gt(G)]});
+  return out;
+}
+function renderDD(){
+  const t=$("tbl"); t.className="dd"; t.innerHTML="";
+  const H=ddHead(),r0=document.createElement("tr"),r1=document.createElement("tr");
+  H.top.forEach(([x,cs,rs])=>{const th=document.createElement("th");th.textContent=x;th.colSpan=cs;th.rowSpan=rs;r0.appendChild(th)});
+  H.sub.forEach(x=>{const th=document.createElement("th");th.textContent=x;r1.appendChild(th)});
+  t.appendChild(r0);t.appendChild(r1);
+  ddRows().forEach(({k,v})=>{
+    const tr=document.createElement("tr"); if(k!=="r") tr.className=k;
+    v.forEach((x,j)=>{const td=document.createElement("td");td.textContent=x===0&&k==="r"&&j>1?"":x;tr.appendChild(td)});
+    t.appendChild(tr);
+  });
+}
+function canvasDD(){
+  const ln="#000",y="#ffff00",H=ddHead(),hd=(t,l)=>({t,b:1,bg:y,line:ln,l});
+  const nc=H.sub.length+3,row0=Array(nc).fill(0).map(()=>hd("")),row1=Array(nc).fill(0).map(()=>hd(""));
+  H.sub.forEach((x,j)=>row1[j+2]=hd(x));
+  const cells=[row0,row1,...ddRows().map(({k,v})=>v.map((x,j)=>({t:String(x===0&&k==="r"&&j>1?"":x),b:k!=="r",bg:{x:"#e6b8b7",t:y,r:"#fff"}[k],line:ln,l:j===0})))];
+  const W=[330,64,...H.sub.map(()=>66),84];
+  const cv=draw(W,24,15,cells),g=cv.getContext("2d"),S=2;
+  let col=0;
+  H.top.forEach(([text,cs,rs])=>{
+    let x=0;for(let j=0;j<col;j++)x+=W[j]*S;let w=0;for(let j=col;j<col+cs;j++)w+=W[j]*S;
+    const hh=24*S*rs;
+    g.fillStyle=y;g.fillRect(x+2,2,w-2,hh-2);g.strokeStyle=ln;g.lineWidth=2;g.strokeRect(x+1,1,w,hh);
+    g.fillStyle="#000";g.font="bold "+(15*S)+"px Calibri,Carlito,Arial,sans-serif";g.textBaseline="middle";
+    if(col===0){g.textAlign="left";g.fillText(text,x+12,hh/2+1)}else{g.textAlign="center";g.fillText(text,x+w/2,hh/2+1)}
+    col+=cs;
+  });
+  return cv;
+}
+function renderPending(){
+  const t=$("tbl"); t.className=""; t.innerHTML="";
+  visRows().forEach(([a,b,c,k])=>{
+    const tr=document.createElement("tr"); if(k!=="r"&&k!=="h") tr.className=k;
+    [a,b,c].forEach(v=>{const td=document.createElement(k==="h"?"th":"td");td.textContent=v;tr.appendChild(td)});
+    t.appendChild(tr);
+  });
+}
+
+const rangeOf=a=>{const m=String((a[1]||[])[0]||"").match(/(\d+\/\d+\/\d+)[^]*?-\s*(\d+\/\d+\/\d+)/);return m?m[1]+" to "+m[2]:""};
+const TYPES=["courtesy visit","installation call","mandatory calls","reinstalllation order","rework order","service call"];
+let closed={css:{},nr:{}},R=null;
+try{["css","nr"].forEach(k=>{closed[k]=JSON.parse(localStorage.getItem("closed_"+k)||"{}")||{}})}catch(e){}
+const saveClosed=()=>{try{["css","nr"].forEach(k=>localStorage.setItem("closed_"+k,JSON.stringify(closed[k])))}catch(e){}};
+function eachFr(fn){const seen=new Set();EXECS.forEach(([lab,en,list],ei)=>list.forEach(f=>{const k=fkey(f);if(k==="burathaguntanaresh"||seen.has(k))return;seen.add(k);fn(k,f,ei)}))}
+function strayOf(recs,used){const o={};recs.filter(r=>!used.has(r)&&EXECS.some(x=>x[1]===r.e)&&!IGNORE.includes(r.k)).forEach(r=>o[r.f]=(o[r.f]||0)+1);return o}
+function buildCSS(a,{i:hi,h}){
+  const ix=n=>h.indexOf(n);
+  const miss=["ticketno","feedback","franchise","frname"].filter(n=>ix(n)<0);
+  if(miss.length) throw new Error("Missing column: "+miss.join(", ")+".");
+  const seen=new Set(),recs=[];
+  for(const r of a.slice(hi+1)){
+    const t=String(r[ix("ticketno")]).trim(),s=norm(r[ix("feedback")]);
+    if(!t||seen.has(t)) continue; seen.add(t);
+    if(!["happy","ok","not happy"].includes(s)) continue;
+    recs.push({k:fkey(r[ix("frname")]),f:r[ix("frname")],code:String(r[ix("franchise")]).trim(),e:ix("branch exe name")<0?"":norm(r[ix("branch exe name")]),s});
+  }
+  if(!recs.length) throw new Error("No customer feedback found in this file.");
+  names=pickNames(recs); const rows=[],used=new Set();
+  eachFr((k,f,ei)=>{
+    const m=recs.filter(r=>r.k===k); if(!m.length) return; m.forEach(r=>used.add(r));
+    const c=s=>m.filter(r=>r.s===s).length, ok=c("ok"),nh=c("not happy"),hp=c("happy");
+    rows.push({ei,code:m[0].code||CODES[k]||"",name:names[k]||f,ok,nh,hp,fb:ok+nh+hp});
+  });
+  return {rows,strays:strayOf(recs,used),total:recs.length+" feedbacks",range:rangeOf(a)};
+}
+function buildNR(a,{i:hi,h}){
+  const ix=n=>h.indexOf(n);
+  const miss=["ticket no","frcode","franchise name","call type"].filter(n=>ix(n)<0);
+  if(miss.length) throw new Error("Missing column: "+miss.join(", ")+".");
+  const seen=new Set(),recs=[];
+  for(const r of a.slice(hi+1)){
+    const t=String(r[ix("ticket no")]).trim(); if(!t||seen.has(t)) continue; seen.add(t);
+    recs.push({k:fkey(r[ix("franchise name")]),f:r[ix("franchise name")],code:String(r[ix("frcode")]).trim(),e:ix("service executive name")<0?"":norm(r[ix("service executive name")]),ty:norm(r[ix("call type")])});
+  }
+  if(!recs.length) throw new Error("No negative response tickets found in this file.");
+  names=pickNames(recs); const rows=[],used=new Set();
+  eachFr((k,f,ei)=>{
+    const m=recs.filter(r=>r.k===k); m.forEach(r=>used.add(r));
+    rows.push({ei,code:CODES[k]||(m[0]&&m[0].code)||"",name:names[k]||f,c:TYPES.map(t=>m.filter(r=>r.ty===t).length),t:m.length});
+  });
+  return {rows,strays:strayOf(recs,used),total:recs.length+" tickets",range:rangeOf(a)};
+}
+const p2=v=>(v*100).toFixed(2)+"%";
+function repData(){
+  const css=kind==="css",all=R.rows,st=closed[kind];
+  all.forEach(r=>{
+    let v=st[r.code]; if(v===undefined&&src) v=(css?src.nocv:src.all)[r.code]; r.cl=(v===undefined||v===""||isNaN(+v)||+v<=0)?null:+v;
+    if(css){r.pro=r.hp/r.fb;r.det=r.nh/r.fb;r.css=r.pro-r.det;r.rr=r.cl&&r.fb<=r.cl?r.fb/r.cl:null;r.need=Math.max(0,Math.ceil((0.95*r.fb-(r.hp-r.nh))/0.05-1e-9))}
+    else r.nr=r.cl&&r.t<=r.cl?r.t/r.cl:null;
+  });
+  R.low=all.filter(r=>r.cl&&(css?r.fb:r.t)>r.cl).length;
+  if(!R.ord){
+    const o=[...all];
+    if(css) o.sort(o.every(r=>r.rr!=null)?(p,q)=>p.rr-q.rr:(p,q)=>p.css-q.css);
+    else o.sort((p,q)=>(q.nr==null?-1:q.nr)-(p.nr==null?-1:p.nr)||q.t-p.t);
+    R.ord=o;
+  }
+  const arr=R.ord.map(r=>css?r.css:r.nr).filter(v=>v!=null);
+  const hc=v=>v==null?"–":{t:p2(v),bg:heat(v,arr,css,!css)};
+  const vis=(sel===""?R.ord:R.ord.filter(r=>r.ei===sel));
+  const inp=r=>({inp:1,code:r.code,v:r.cl});
+  const head=css?["FrCode","Franchise Name","OK","NOT HAPPY","Happy","Feedbacks","Detractors","Promoters","CSS%","Closed calls","Response rate","Responses for 95%"]
+    :["FrCode","Franchise Name","COURTESY VISIT","INSTALLATION CALL","MANDATORY CALLS","REINSTALLATION ORDER","REWORK ORDER","SERVICE CALL","Grand Total","Closed call","NR%"];
+  const body=vis.map(r=>css?[r.code,r.name,r.ok,r.nh,r.hp,r.fb,p0(r.det),p0(r.pro),hc(r.css),inp(r),r.rr==null?"–":p0(r.rr),r.need]
+    :[r.code,r.name,...r.c,r.t,inp(r),hc(r.nr)]);
+  const tc=vis.filter(r=>r.cl),sm=f=>vis.reduce((s,r)=>s+f(r),0),sc=(f,l)=>l.reduce((s,r)=>s+f(r),0);
+  let trow;
+  if(css){const fb=sm(r=>r.fb),nh=sm(r=>r.nh),hp=sm(r=>r.hp),cl=sc(r=>r.cl,tc),fbc=sc(r=>r.fb,tc),pro=fb?hp/fb:0,det=fb?nh/fb:0;
+    trow=["","Grand Total",sm(r=>r.ok),nh,hp,fb,p0(det),p0(pro),hc(pro-det),cl||"",cl&&fbc<=cl?p0(fbc/cl):"–",sm(r=>r.need)]}
+  else{const cl=sc(r=>r.cl,tc),tt=sc(r=>r.t,tc);
+    trow=["","Grand Total",...TYPES.map((_,i)=>sm(r=>r.c[i])),sm(r=>r.t),cl||"",hc(cl&&tt<=cl?tt/cl:null)]}
+  body.push(trow);
+  const W=css?[70,330,50,75,60,85,85,80,80,85,90,105]:[70,330,90,95,95,105,85,90,75,80,80];
+  return {head,body,W,css};
+}
+const setWarn=()=>{$("warn").textContent=R&&R.low?"For "+R.low+" franchise"+(R.low>1?"es":"")+", closed calls are lower than the "+(kind==="css"?"feedbacks":"NR tickets")+", so the rate shows –. Check that the closed calls file covers the same dates as this report.":""};
+function renderRep(){
+  const D=repData(),t=$("tbl"); t.className="rep "+kind; t.innerHTML="";
+  const hr=document.createElement("tr"); D.head.forEach(x=>{const th=document.createElement("th");th.textContent=x;hr.appendChild(th)}); t.appendChild(hr);
+  D.body.forEach((r,ri)=>{
+    const tr=document.createElement("tr");if(ri===D.body.length-1)tr.className="g";
+    r.forEach(c=>{
+      const td=document.createElement("td");
+      if(c&&typeof c==="object"){
+        if(c.inp){const i=document.createElement("input");i.type="number";i.min=0;i.className="cl";i.dataset.code=c.code;i.value=c.v==null?"":c.v;i.setAttribute("aria-label","Closed calls for franchise "+c.code);td.appendChild(i)}
+        else{td.textContent=c.t;td.style.background=c.bg}
+      }else td.textContent=c;
+      tr.appendChild(td);
+    });
+    t.appendChild(tr);
+  });
+  setWarn();
+}
+function refreshRep(){
+  const D=repData();
+  [...$("tbl").rows].slice(1).forEach((tr,i)=>D.body[i].forEach((c,j)=>{
+    const td=tr.cells[j]; if(c&&typeof c==="object"){if(c.inp)return;td.textContent=c.t;td.style.background=c.bg}else{td.textContent=c;td.style.background=""}
+  }));
+  setWarn();
+}
+$("tbl").addEventListener("change",e=>{
+  const i=e.target; if(!(i.classList&&i.classList.contains("cl"))||!R) return;
+  if(i.value===""||isNaN(+i.value)) delete closed[kind][i.dataset.code]; else closed[kind][i.dataset.code]=+i.value;
+  saveClosed(); refreshRep();
+});
+function canvasRep(){
+  const D=repData(),ln="#bfbfbf",hf=D.css?"#2e75b6":"#87ceeb",hg=D.css?"#ffffff":"#000000";
+  const cells=[D.head.map((t,j)=>({t,b:1,bg:hf,fg:hg,line:ln})),
+    ...D.body.map((r,ri)=>r.map((c,j)=>{
+      const g=ri===D.body.length-1;
+      if(c&&typeof c==="object") return c.inp?{t:c.v==null?"":String(c.v),line:ln}:{t:c.t,bg:c.bg,line:ln,b:g};
+      return {t:String(c),line:ln,l:j===1,b:g,bg:g?"#d9e1f2":undefined};
+    }))];
+  return draw(D.W,26,15,cells);
+}
+function xlsRep(){
+  const D=repData(),pc=D.css?[6,7,8,10]:[10];
+  const num=c=>c&&typeof c==="object"?(c.inp?(c.v==null?null:c.v):c.t):c;
+  const aoa=[D.head,...D.body.map(r=>r.map(num))];
+  aoa.slice(1).forEach(r=>pc.forEach(j=>{if(typeof r[j]==="string"&&r[j].endsWith("%"))r[j]=parseFloat(r[j])/100}));
+  const ws=XLSX.utils.aoa_to_sheet(aoa);
+  for(let i=1;i<aoa.length;i++)pc.forEach(j=>{const c=ws[XLSX.utils.encode_cell({r:i,c:j})];if(c&&typeof c.v==="number")c.z=(D.css&&(j===6||j===7||j===10))?"0%":"0.00%"});
+  ws["!cols"]=[{wch:10},{wch:44},...Array(D.head.length-2).fill({wch:14})];
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"Report");
+  XLSX.writeFile(wb,base()+stamp()+".xlsx");
+}
+function rerender(){if(kind==="appt")renderAppt();else if(kind==="dd")renderDD();else if(kind==="css"||kind==="nr"){R.ord=null;renderRep()}else renderPending()}
+
+let src=null;
+try{src=JSON.parse(localStorage.getItem("closed_src")||"null")}catch(e){}
+const saveSrc=()=>{try{src?localStorage.setItem("closed_src",JSON.stringify(src)):localStorage.removeItem("closed_src")}catch(e){}};
+function buildClosed(a,{i:hi,h}){
+  const ix=n=>h.indexOf(n),seen=new Set(),all={},nocv={};let total=0;
+  for(const r of a.slice(hi+1)){
+    const t=String(r[ix("ticket no")]).trim(),c=String(r[ix("frcode")]).trim();
+    if(!t||!c||seen.has(t)) continue; seen.add(t);
+    if(!["closed","resolved (soft closure)"].includes(norm(r[ix("status")]))) continue;
+    total++;
+    all[c]=(all[c]||0)+1;
+    if(norm(r[ix("call type")])!=="courtesy visit") nocv[c]=(nocv[c]||0)+1;
+  }
+  if(!total) throw new Error("No calls found in this file.");
+  return {all,nocv,total,range:rangeOf(a)};
+}
+function showSrc(){
+  const el=$("cstat");
+  if(!src){el.textContent="Closed calls: not loaded. Upload the Soft Closure (All Status) Excel once; it is remembered in this browser.";return}
+  el.textContent="Closed calls loaded from "+src.name+" ("+src.total+" calls"+(src.range?", "+src.range:"")+"). Upload a new file to replace it. ";
+  const b=document.createElement("button");b.textContent="Clear";b.dataset.clear="1";el.appendChild(b);
+}
+function setSrc(res,name){
+  src={name,total:res.total,range:res.range,all:res.all,nocv:res.nocv};
+  closed={css:{},nr:{}}; saveClosed(); saveSrc(); showSrc();
+  if(R&&(kind==="css"||kind==="nr")&&$("out").style.display==="block"){R.ord=null;renderRep()}
+  msg("Closed calls saved from "+name+" ("+res.total+" calls). "+(R&&(kind==="css"||kind==="nr")?"Report updated.":"Now upload the customer satisfaction or negative response Excel."));
+}
+$("cstat").addEventListener("click",e=>{
+  if(!(e.target.dataset&&e.target.dataset.clear)) return;
+  src=null; closed={css:{},nr:{}}; saveClosed(); saveSrc(); showSrc();
+  if(R&&(kind==="css"||kind==="nr")&&$("out").style.display==="block"){R.ord=null;renderRep()}
+  msg("Closed calls cleared.");
+});
+function show(res){
+  kind=res.kind; const t=$("tbl");
+  if(kind==="appt"){A=res;renderAppt()}
+  else if(kind==="dd"){DD=res;renderDD()}
+  else if(kind==="css"||kind==="nr"){R=res;R.ord=null;renderRep()}
+  else{rows=res.out;renderPending()}
+  const n=Object.entries(res.strays);
+  $("note").textContent=(res.range?"Date range: "+res.range+". ":"")+(kind==="css"||kind==="nr"?(src?(src.range&&res.range&&src.range!==res.range?"Closed calls cover "+src.range+", this report covers "+res.range+". ":""):"Upload the Soft Closure (All Status) Excel, or type closed calls into the table, to get "+(kind==="css"?"the response rate":"NR %")+". "):"")+(n.length?"Not in the franchise list, so not counted: "+n.map(([f,c])=>f+" ("+c+")").join(", ")+".":"");
+  $("out").style.display="block";
+  msg(res.total+" read. "+({appt:"Appointment",pending:"Pending call",dd:"Dealer defective",css:"Customer satisfaction",nr:"Negative response"}[kind])+" report ready.");
+}
+
+function draw(W,H,fs,cells){
+  const S=2,cv=document.createElement("canvas");
+  cv.width=W.reduce((a,b)=>a+b)*S+2; cv.height=cells.length*H*S+2;
+  const g=cv.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,cv.width,cv.height);
+  cells.forEach((row,i)=>{
+    let x=0;
+    row.forEach((c,j)=>{
+      const w=W[j]*S,y=i*H*S;
+      g.fillStyle=c.bg||"#fff"; g.fillRect(x,y,w,H*S);
+      g.strokeStyle=c.line||"#000"; g.lineWidth=2; g.strokeRect(x+1,y+1,w,H*S);
+      g.fillStyle=c.fg||"#000"; g.font=(c.b?"bold ":"")+(fs*S)+"px Calibri,Carlito,Arial,sans-serif"; g.textBaseline="middle";
+      if(c.l){g.textAlign="left";g.fillText(c.t,x+6,y+H*S/2+1)}else{g.textAlign="center";g.fillText(c.t,x+w/2,y+H*S/2+1)}
+      x+=w;
+    });
+  });
+  return cv;
+}
+function canvas(){
+  if(kind==="dd") return canvasDD();
+  if(kind==="css"||kind==="nr") return canvasRep();
+  if(kind==="appt"){
+    const {head,body,grand}=apptTable(),ln="#bfbfbf";
+    const cells=[head.map((t,j)=>({t,b:1,bg:"#d9e1f2",line:ln,l:j<2})),
+      ...body.map(r=>r.map((c,j)=>typeof c==="object"?{t:c.t,bg:c.bg,line:ln}:{t:String(c),b:j===0,line:ln,l:j<2})),
+      grand.map((c,j)=>typeof c==="object"?{t:c.t,bg:c.bg,b:1,line:ln}:{t:String(c),b:1,bg:"#d9e1f2",line:ln,l:j<2})];
+    return draw([70,330,85,90,85,105,90,95,80,80,95],24,15,cells);
+  }
+  const fill={h:"#ffff00",t:"#ffff00",x:"#e6b8b7",r:"#ffffff"};
+  return draw([370,78,78],24,16,visRows().map(([a,b,c,k])=>[a,b,c].map((t,j)=>({t:String(t),b:k!=="r",bg:fill[k],l:j===0}))));
+}
+const stamp=()=>new Date().toISOString().slice(0,10);
+const base=()=>({appt:"appointment_report_",pending:"pending_report_",dd:"dealer_defective_report_",css:"css_report_",nr:"nr_report_"}[kind])+(sel===""?"":SHORT[sel].toLowerCase()+"_");
+
+$("png").onclick=()=>canvas().toBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=base()+stamp()+".png";a.click()});
+$("copy").onclick=()=>{
+  canvas().toBlob(async b=>{try{await navigator.clipboard.write([new ClipboardItem({"image/png":b})]);msg("Image copied.")}catch(e){msg("Copy isn’t available here. Use Download image instead.",true)}});
+};
+$("xls").onclick=()=>{
+  if(kind==="css"||kind==="nr"){xlsRep();return}
+  let ws;
+  if(kind==="dd"){
+    const H=ddHead(),n=H.sub.length/2,c1=2,c2=2+n,ct=2+2*n;
+    const r0=Array(H.sub.length+3).fill("");r0[0]="Cluster / Franchise";r0[1]="Exe";r0[c1]="Dealer Defective Request";r0[c2]="Dealer Defective Service Order";r0[ct]="Total";
+    ws=XLSX.utils.aoa_to_sheet([r0,["","",...H.sub,""],...ddRows().map(r=>r.v)]);
+    ws["!merges"]=[{s:{r:0,c:c1},e:{r:0,c:c1+n-1}},{s:{r:0,c:c2},e:{r:0,c:c2+n-1}},{s:{r:0,c:0},e:{r:1,c:0}},{s:{r:0,c:1},e:{r:1,c:1}},{s:{r:0,c:ct},e:{r:1,c:ct}}];
+    ws["!cols"]=[{wch:46},{wch:9},...Array(H.sub.length+1).fill({wch:11})];
+    const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"Report");
+    XLSX.writeFile(wb,base()+stamp()+".xlsx");return;
+  }
+  if(kind==="appt"){
+    const {head,body,grand,P,g}=apptTable();
+    const num=r=>r.map(c=>typeof c==="object"?null:c);
+    const aoa=[head,...body.map((r,i)=>[...num(r).slice(0,8),P[i][0],P[i][1],P[i][2]]),[...num(grand).slice(0,8),g[0],g[1],g[2]]];
+    aoa.forEach((r,i)=>{if(i)for(let j=2;j<8;j++)if(r[j]==="")r[j]=null});
+    ws=XLSX.utils.aoa_to_sheet(aoa);
+    for(let i=1;i<aoa.length;i++){["I","J","K"].forEach((L,j)=>{const c=ws[L+(i+1)];if(c)c.z=j<2?"0.0%":"0%"})}
+    ws["!cols"]=[{wch:10},{wch:44},...Array(9).fill({wch:12})];
+  }else{
+    ws=XLSX.utils.aoa_to_sheet(visRows().map(r=>[r[0]===""?"Franchise":r[0],r[1],r[2]]));
+    ws["!cols"]=[{wch:46},{wch:10},{wch:10}];
+  }
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"Report");
+  XLSX.writeFile(wb,base()+stamp()+".xlsx");
+};
+
+const LBL={pending:"Pending calls",dd:"Dealer defective",appt:"Mandatory appointments",css:"Customer satisfaction (CSS)",nr:"Negative response (NR)",closedsrc:"Closed calls"};
+const results={};
+const card=k=>document.querySelector('.card[data-k="'+k+'"]');
+function showReport(k){
+  show(results[k]);
+  document.querySelectorAll(".card").forEach(c=>c.classList.toggle("active",c.dataset.k===k));
+}
+function handle(f,k){
+  if(!f) return;
+  msg("Reading "+f.name+"…");
+  const rd=new FileReader();
+  rd.onload=e=>{try{
+    let res=route(e.target.result);
+    if(k==="dd"&&res.kind==="pending"){const a=grid(e.target.result);res={kind:"dd",...buildDD(a,findHead(a,["ticket no","days old"]))}}
+    if(res.kind==="pending"){
+      try{const a=grid(e.target.result),d=buildDD(a,findHead(a,["ticket no","days old"]));results.dd={kind:"dd",...d};
+        const dc=card("dd");dc.querySelector(".cs").textContent=f.name+" · "+d.total;dc.querySelector(".show").hidden=false;dc.classList.add("loaded")}catch(x){}
+    }
+    if(res.kind!==k) throw new Error("This looks like the "+LBL[res.kind]+" file. Please use the “"+LBL[res.kind]+"” box for it.");
+    if(k==="closedsrc"){setSrc(res,f.name);return}
+    results[k]=res;
+    const c=card(k); c.querySelector(".cs").textContent=f.name+" · "+res.total; c.querySelector(".show").hidden=false;c.classList.add("loaded");
+    showReport(k);
+  }catch(err){msg(err.message,true)}};
+  rd.onerror=()=>msg("The file could not be read. Try saving it again as .xlsx.",true);
+  rd.readAsArrayBuffer(f);
+}
+EXECS.forEach(([l],i)=>{const o=document.createElement("option");o.value=i;o.textContent=l;$("ex").appendChild(o)});
+$("ex").onchange=e=>{sel=e.target.value===""?"":+e.target.value;rerender()};
+showSrc();
+document.querySelectorAll(".card").forEach(c=>{
+  const k=c.dataset.k,inp=c.querySelector("input");
+  inp.onchange=e=>{handle(e.target.files[0],k);e.target.value=""};
+  const sb=c.querySelector(".show"); if(sb) sb.onclick=()=>showReport(k);
+  ["dragover","dragenter"].forEach(ev=>c.addEventListener(ev,e=>{e.preventDefault();c.classList.add("over")}));
+  ["dragleave","drop"].forEach(ev=>c.addEventListener(ev,e=>{e.preventDefault();c.classList.remove("over")}));
+  c.addEventListener("drop",e=>handle(e.dataTransfer.files[0],k));
+});
+
+})();
+</script>
+
+<script>
+/* ===== FMR Mail Bot ===== */
+(function(){
+
+let S={},FR=[],T=[],MON="Nov' 26";
+const num=v=>typeof v==='number'&&isFinite(v);
+const pc=(v,d=1)=>num(v)?(v*100).toFixed(d).replace(/\.0+$/,'')+'%':'-';
+const n1=v=>num(v)?String(Math.round(v*100)/100):(v??'-');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function load(wb){S={};for(const n of wb.SheetNames){const ws=wb.Sheets[n];if(!ws['!ref'])continue;const g=XLSX.utils.decode_range(ws['!ref']);g.s={r:0,c:0};S[n.trim()]=XLSX.utils.sheet_to_json(ws,{header:1,range:g,defval:null,blankrows:true})}
+ if(!S.Franchisee)throw Error('Sheet "Franchisee" not found.');T=S.Franchisee[2];FR=S.Franchisee.slice(3).filter(r=>num(r[1])&&r[3])}
+const find=(s,i,code)=>(S[s]||[]).find(r=>+r[i]===+code);
+// [label, value col, marks col, lower is better, kind(p=%,n=number)]
+const M=[['Ins 6hrs',4,27,0,'p','Installation closure within 6 hours'],['SVC 24hrs',5,28,0,'p','Service closure within 24 hours'],['>2 Days Avg %',6,29,1,'p','Pending ageing beyond 2 days'],['>4 Days %',7,30,1,'p','Pending ageing beyond 4 days'],['NR %',9,31,1,'p','NR calls'],['CSS',10,32,0,'p','CSS score'],['CSS Resp',11,33,0,'p','CSS response rate'],['Repeat%',12,34,1,'p','Repeat calls'],['MC Closure%',13,35,0,'p','MC closure'],['H.clos > 3D',14,36,1,'n','Hard closure delay'],['RFC+OG Can.',16,39,1,'p','RFC+OG cancellations'],['SA Att >25 days',17,40,0,'p','SA attendance'],['SA Prod.',18,41,0,'n','SA productivity'],['AMC No%',19,42,0,'p','AMC numbers'],['AMC Value%',20,43,0,'p','AMC value'],['AMC-AMC',21,44,0,'p','AMC-AMC conversion'],['WTY-AMC',22,45,0,'p','WTY-AMC conversion'],['ACC %',23,46,0,'p','Accessory billing'],['ESS %',24,47,0,'p','ESS billing'],['ESS/call',25,48,0,'n','ESS per call']];
+const fmt=(m,v)=>m[4]==='p'?pc(v,/NR|Days/.test(m[0])?2:1):n1(v);
+const miss=(m,r)=>num(r[m[1]])&&num(T[m[1]])&&(m[3]?r[m[1]]>T[m[1]]+1e-9:r[m[1]]<T[m[1]]-1e-9);
+const TB='border-collapse:collapse;margin:8px 0;font-size:12px',TD='border:1px solid #999;padding:4px 7px;text-align:center';
+const table=(head,rows)=>`<table style="${TB}"><tr>${head.map(h=>`<th style="${TD};background:#ddebf7">${esc(h)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td style="${TD}">${c&&c.bad!==undefined?`<span style="color:#c00000;font-weight:bold">${esc(c.bad)}</span>`:esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+const P=t=>`<p style="margin:6px 0">${t}</p>`,UL=a=>`<ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul>`,H=t=>`<p style="margin:16px 0 4px;color:#0070c0"><b>${t}</b></p>`;
+function build(r,o={}){const code=r[1],name=String(r[3]).trim(),bad=k=>miss(M.find(m=>m[0]===k),r),tg=i=>T[i];
+ const lost=M.map(m=>({m,l:(T[m[2]]||0)-(r[m[2]]||0)})).filter(x=>x.l>0&&(miss(x.m,r)||x.m[1]===17)).sort((a,b)=>b.l-a.l);
+ const rank=r[52],score=r[51],total=FR.length;
+ const level=rank<=total/3?'good, but there are still gaps to close':rank<=total*2/3?'average and needs improvement':'below expectations and requires immediate corrective action';
+ let h=P(`Dear ${esc(o.owner?'Mr '+o.owner:'Business Partner')},`)+P(`Please find the Franchise Monthly Review of <b>${esc(name)}</b> for ${esc(MON)}.`);
+ h+=table(['Fr Name',...M.map(m=>m[0]),'Final score','Overall Rank','Service Rank'],[['Target',...M.map(m=>num(T[m[1]])?fmt(m,T[m[1]]):'-'),100,'-','-'],[name,...M.map(m=>miss(m,r)?{bad:fmt(m,r[m[1]])}:fmt(m,r[m[1]])),n1(score),rank,r[54]??'-']]);
+ h+=H('Summary:')+P(`Overall performance is ${level}. Final score is <b>${n1(score)}/100</b>, overall rank <b>${rank}</b> of ${total} (service rank ${r[54]??'-'}).`);
+ if(lost.length)h+=P(`Require immediate corrective action in ${lost.slice(0,2).map(x=>x.m[5]).join(' and ')}.`)+P('Major score loss is due to:')+UL(lost.map(x=>`${x.m[5]} (${n1(x.l)} marks lost)`));
+ h+=H('Areas of concern:');const focus=[];
+ const sec=(show,head,row,text,f)=>{if(!show)return;h+=(row?table(head,[row]):'')+text.map(P).join('');if(f)focus.push(f)};
+ let d=find('INS & SER',0,code);const ib=bad('Ins 6hrs'),sb=bad('SVC 24hrs');
+ sec(ib||sb,['EXE/FN','INS closed','INS 6 hrs','Ser Closed','SER 24 hrs','INS 6 hrs %','SER 24 hrs %'],d&&[name,d[2],d[3],d[4],d[5],pc(d[6]),pc(d[7])],[...(ib?[`Installation call closure should be above ${pc(tg(4))}. All installation tickets should be completed within 6 hours, except customer appointment and machine-not-delivered cases. Daily monitoring of pending installations is required.`]:[]),...(sb?[`Service call closure is below the ${pc(tg(5))} target. Close service calls within 24 hours and follow up every open ticket daily.`]:[])],[ib&&`Improve installation closure within 6 hours from ${pc(r[4])} to above ${pc(tg(4))}.`,sb&&`Improve service closure within 24 hours from ${pc(r[5])} to ${pc(tg(5))}+.`].filter(Boolean).join(' '));
+ d=find('>2 Day',1,code);sec(bad('>2 Days Avg %')||bad('>4 Days %')||r[8]>0,['Franchise','2 days AVG','4 days AVG','Closed Calls','2 AVG %','4 AVG %'],d&&[name,n1(d[3]),n1(d[4]),d[5],pc(d[6],2),pc(d[7],2)],['Pending calls should be monitored closely to avoid ageing beyond target levels.',...(r[8]>0?[`${r[8]} NR for the month is not acceptable. Maintain proper customer follow-up to eliminate NR cases.`]:[])],`Reduce ageing, keep >4 days at zero and eliminate NR.`);
+ d=find('MC Hit',0,code);sec(bad('MC Closure%'),['EXE/FN','MC Closed','MC Registered','%MC Hit Rate'],d&&[name,d[2],d[3],pc(d[4])],[`MC closure is below the ${pc(tg(13))} target. Every SA should complete mandatory calls daily without fail.`],`Improve MC closure from ${pc(r[13])} to ${pc(tg(13))}+.`);
+ d=find('SA Prod',1,code);sec(bad('SA Prod.'),['Franchise','Courtesy Visit','Installation','Mandatory','Service','Grand Total','No of SA','SA productivity'],d&&[name,d[3],d[4],d[5],d[6],d[7],d[10],n1(d[11])],[`SA productivity is low and is a major concern. Each SA should close a minimum of 4-5 calls per day.`,'Daily planning should include: 1 Installation Call, 1 Service Call, 1 Mandatory Call and 1 CCP Call.'],`Increase SA productivity from ${n1(r[18])} to a minimum of 4-5 closures per day.`);
+ d=find('AMC',2,code);const a=bad('AMC-AMC'),w=bad('WTY-AMC'),av=bad('AMC No%')||bad('AMC Value%');
+ sec(a||w||av,['Franchise','AMC-AMC Potential','Ach','Ach%','WTY-AMC Potential','Ach','Ach%'],d&&[name,d[6],d[7],pc(d[8]),d[9],d[10],pc(d[11])],['AMC performance is below expectations. Strong focus is required on renewal and WTY-to-AMC conversion. Use EW opportunities aggressively and review AMC daily.'],[a&&`Improve AMC-AMC from ${pc(r[21])} to ${pc(tg(21))}.`,w&&`Improve WTY-AMC from ${pc(r[22])} to ${pc(tg(22))}.`,av&&`Achieve AMC target (numbers ${pc(r[19])}, value ${pc(r[20])}).`].filter(Boolean).join(' '));
+ d=find('CSS',0,code);sec(bad('CSS')||bad('CSS Resp'),['Franchise','OK','Not Happy','Happy','Feedbacks','CSS%','Closed calls','Response rate'],d&&[name,d[2],d[3],d[4],d[5],pc(d[8]),d[9],pc(d[10])],['Collect feedback on every closed call and call back every unhappy customer the same day.'],`Take CSS to ${pc(tg(10))}+ with a response rate of ${pc(tg(11))}+.`);
+ d=find('Rep calls',1,code);sec(bad('Repeat%'),['Franchise','Repeat calls','Service tickets closed','% Repeat'],d&&[name,d[5],d[6],pc(d[7])],['Repeat calls are above target. Review each repeat with the SA and fix right the first time.'],`Bring repeat calls from ${pc(r[12])} to below ${pc(tg(12))}.`);
+ d=find('OG RFC',0,code);sec(bad('RFC+OG Can.'),['Franchise','Cancelled','Request Cancellation','Total Received','OG can + RFC %'],d&&[name,d[2],d[3],d[4],pc(d[5])],['Cancellations are far above target. Verify with the customer before any cancellation request.'],`Reduce RFC and OG cancellations from ${pc(r[16])} to ${pc(tg(16))}.`);
+ sec(bad('H.clos > 3D'),0,0,[`${n1(r[14])} delayed hard closures against a limit of ${n1(tg(14))}. Complete hard closure without delay.`],'Clear hard closure delays.');
+ d=find('Billing',5,code);sec(bad('ACC %')||bad('ESS %'),['Franchise','ESS Target','ACC Target','ESS MTD','ACC MTD','ESS Ach%','ACC Ach%'],d&&[name,...[6,7,9,10].map(i=>num(d[i])?Math.round(d[i]).toLocaleString('en-IN'):'-'),pc(d[12]),pc(d[13])],['Improve accessory and ESS billing. If ESS/ACC stock is piled up, clear it at the earliest and start billing this month.'],`Achieve 100% ACC and ESS billing (now ACC ${pc(r[23])}, ESS ${pc(r[24])}). Focus on EW and secondary billing.`);
+ h+=H('Key Focus Areas for Next Month')+(focus.length?UL(focus):P('Sustain the current performance on all parameters.'));
+ h+=H('Executive observation (out of 5)')+table(['Area','Parameter','Rating','Comments'],[['Money','Investment & Outstanding Management','',''],['Manpower','Manpower requirement','',''],['Method','Strategy & Planning','',''],['Process','WhatsApp, Happy calling, AMC punching, Secondary billing','',''],['Response rate','Attending calls, mail replies, communication','','']]);
+ h+=P(`Regards,<br>${esc(o.me||'')}`);return{subject:`FMR - ${MON} - ${title(name)}`,html:`<div style="font-family:'Trebuchet MS',Arial,sans-serif;font-size:13px">${h}</div>`}}
+const title=s=>s.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase());
+
+const $=id=>document.getElementById(id);
+const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k))||{};localStorage.setItem(k,JSON.stringify(v))}catch(e){return{}}};
+const SHORTN=['anil','pandu','sanjay'];
+const MAP=(()=>{const byK={},byC={};EXECS.forEach(([l,en,list],i)=>list.forEach(f=>{const k=fkey(f);if(k!=='burathaguntanaresh')byK[k]=i}));for(const k in CODES)if(byK[k]!==undefined)byC[CODES[k]]=byK[k];return{byK,byC,n:Object.keys(byK).length+1}})();
+function exOf(r){const k=fkey(r[3]);if(k==='burathaguntanaresh'){const e=norm(r[0]);const i=SHORTN.findIndex(s=>e.includes(s));return i}
+ return MAP.byK[k]!==undefined?MAP.byK[k]:MAP.byC[String(r[1])]}
+const shown=()=>{const e=$('fmEx').value;return FR.filter(r=>{const i=exOf(r);return i!==undefined&&(e===''||i===+e||i===-1)})};
+const cur=()=>FR.find(r=>String(r[1])===$('fmFr').value);
+const opts=(o,code)=>({...store('fmr_'+code),me:$('fm_me').value});
+const say=(t,err)=>{const m=$('fmMsg');m.textContent=t;m.className='note'+(err?' err':'')};
+function draw(){const r=cur();if(!r){$('fmMail').innerHTML='';return}const o=store('fmr_'+r[1]);for(const k of ['owner','to','cc'])$('fm_'+k).value=o[k]||'';$('fmMail').innerHTML=build(r,opts(0,r[1])).html}
+function fill(){$('fmFr').innerHTML=shown().map(r=>`<option value="${r[1]}">${esc(r[3])}</option>`).join('');draw()}
+$('fmEx').innerHTML='<option value="">All executives</option>'+EXECS.map((e,i)=>`<option value="${i}">${esc(e[0])}</option>`).join('');
+$('fmMon').value=MON;$('fm_me').value=store('fmr_me').me||'';
+$('fmFile').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;load(XLSX.read(await f.arrayBuffer()));
+ const m=f.name.match(/([A-Z][a-z]{2})[ _']+(\d\d)/);if(m)$('fmMon').value=MON=`${m[1]}' ${m[2]}`;
+ fill();$('fmFile').parentElement.querySelector('.fn').textContent=f.name;
+ const n=shown().length;say(`${n} of ${MAP.n} mapped franchisees found in ${FR.length} rows.`+(n<MAP.n?' The rest are not in this file.':''))}catch(x){say(x.message,true)}};
+$('fmEx').onchange=fill;$('fmFr').onchange=draw;$('fmMon').onchange=()=>{MON=$('fmMon').value;draw()};
+for(const k of ['owner','to','cc','me'])$('fm_'+k).onchange=()=>{const r=cur();store('fmr_me',{me:$('fm_me').value});if(r){store('fmr_'+r[1],{owner:$('fm_owner').value,to:$('fm_to').value,cc:$('fm_cc').value});draw()}};
+const eml=(m,o)=>['X-Unsent: 1','To: '+(o.to||''),'Cc: '+(o.cc||''),'Subject: '+m.subject,'MIME-Version: 1.0','Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',btoa(unescape(encodeURIComponent(m.html))).replace(/.{76}/g,'$&\r\n')].join('\r\n');
+const save=(b,n)=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n.replace(/[\\/:*?"<>|]/g,' ');a.click()};
+$('fmOne').onclick=()=>{const r=cur();if(!r)return say('Add the Excel file first.',true);const m=build(r,opts(0,r[1]));m.html=$('fmMail').innerHTML;save(new Blob([eml(m,store('fmr_'+r[1]))],{type:'message/rfc822'}),m.subject+'.eml')};
+$('fmAll').onclick=async()=>{const L=shown();if(!L.length)return say('Add the Excel file first.',true);const z=new JSZip();for(const r of L){const m=build(r,opts(0,r[1]));z.file((m.subject+' '+r[1]).replace(/[\\/:*?"<>|]/g,' ')+'.eml',eml(m,store('fmr_'+r[1])))}save(await z.generateAsync({type:'blob'}),'FMR_mails.zip');say(L.length+' drafts zipped.')};
+$('fmCopy').onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([$('fmMail').innerHTML],{type:'text/html'}),'text/plain':new Blob([$('fmMail').innerText],{type:'text/plain'})})]);say('Copied. Paste into Outlook.')}catch(e){say('Copy blocked. Select the mail and copy it.',true)}};
+
+})();
+</script>
+</body>
+</html>
