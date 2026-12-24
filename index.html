@@ -250,7 +250,7 @@ input.cl{width:72px;font:inherit;font-size:14px;text-align:center;border:1px sol
       <div class="bar">
         <label class="sel">Executive <select id="amcEx"></select></label>
         <label class="sel">Date <input type="date" id="amcDate"></label>
-        <button class="btn" id="amcCopy">Copy for WhatsApp</button>
+        <button class="btn" id="amcCopy">Copy image for WhatsApp</button>
         <button class="btn alt" id="amcXls">Download AMC Excel</button>
       </div>
       <div class="wrap"><table id="amcT"></table></div>
@@ -963,12 +963,25 @@ EXECS.forEach(([l],i)=>$("amcEx").add(new Option(l,i)));
 {const d=new Date();$("amcDate").value=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
 $("amcEx").onchange=$("amcDate").onchange=drawAmc;
 $("amcGo").onclick=()=>$("amc").scrollIntoView({behavior:"smooth"});
+function amcImage(){
+  const R=amcRows(),T=amcTot(R),W=620,h=40,H=h*(R.length+3),S=2;
+  const cv=document.createElement("canvas"); cv.width=W*S; cv.height=H*S;
+  const g=cv.getContext("2d"); g.scale(S,S); g.textBaseline="middle"; g.strokeStyle="#000";
+  const cell=(x,y,w,t,bg,bold,mid)=>{g.fillStyle=bg;g.fillRect(x,y,w,h);g.strokeRect(x,y,w,h);g.fillStyle="#000";g.font=(bold?"bold ":"")+"16px Calibri,Carlito,Arial,sans-serif";g.textAlign=mid?"center":"left";g.fillText(t,mid?x+w/2:x+8,y+h/2,w-16)};
+  cell(0,0,W,"AMC commitment - "+$("amcEx").selectedOptions[0].text+" - "+$("amcDate").value.split("-").reverse().join("/"),"#e6b8b7",true,true);
+  [[AH,"#ff0",true],...R.map(r=>[[r.n,r.c===""?"-":r.c],"#fff",false]),[T,"#ff0",true]].forEach(([v,bg,b],n)=>{
+    cell(0,h*(n+1),450,v[0],bg,b); cell(450,h*(n+1),170,v[1],bg,b,true);
+  });
+  return new Promise(ok=>cv.toBlob(ok,"image/png"));
+}
+function amcSave(blob){
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="amc_commitment_"+$("amcDate").value+".png"; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
 $("amcCopy").onclick=async()=>{
-  const R=amcRows(),T=amcTot(R);
-  const text=["*AMC commitment - "+$("amcEx").selectedOptions[0].text+" - "+$("amcDate").value.split("-").reverse().join("/")+"*",
-    ...R.map(r=>r.n+": "+(r.c===""?"-":r.c)),
-    "*Total: "+T[1]+"*"].join("\n");
-  try{await navigator.clipboard.writeText(text);$("amcNote").textContent="Copied. Paste it into WhatsApp."}catch(x){$("amcNote").textContent="Copy failed. Use Download AMC Excel instead."}
+  const img=amcImage();
+  try{await navigator.clipboard.write([new ClipboardItem({"image/png":img})]);$("amcNote").textContent="Image copied. Paste it into WhatsApp."}
+  catch(x){amcSave(await img);$("amcNote").textContent="This browser could not copy the image, so it was downloaded. Attach it in WhatsApp."}
 };
 $("amcXls").onclick=()=>{
   const R=amcRows(),ws=XLSX.utils.aoa_to_sheet([AH,...R.map(r=>r.v),amcTot(R)]);
