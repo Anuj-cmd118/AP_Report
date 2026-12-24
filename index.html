@@ -157,6 +157,12 @@ input.cl{width:72px;font:inherit;font-size:14px;text-align:center;border:1px sol
   .top b{font-size:15px}
   .page{padding:22px 16px 56px}
 }
+#tk{border-collapse:collapse;width:100%;font:14px Calibri,Carlito,Arial,sans-serif;color:#000}
+#tk th,#tk td{border:1px solid #999;padding:4px 6px;background:#fff;text-align:left;white-space:nowrap}
+#tk th{background:#ff0;position:sticky;top:0;z-index:1}
+#tk input,#tk textarea{font:inherit;color:#000;background:#f8fbff;border:1px solid #c7d2e3;border-radius:4px;padding:3px 5px;width:100px}
+#tk textarea{width:240px;resize:vertical}
+#tkQ{font:inherit;padding:7px 10px;border:1px solid #c7d2e3;border-radius:8px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -220,6 +226,17 @@ input.cl{width:72px;font:inherit;font-size:14px;text-align:center;border:1px sol
         <div class="wrap"><table id="tbl"></table></div>
         <p class="note" id="note"></p>
         <p class="note" id="warn"></p>
+      </div>
+      <div class="panel" id="tkbox" style="padding:16px 18px;margin-top:16px" hidden>
+        <h2 style="margin:0 0 10px;font-size:18px">Pending ticket details</h2>
+        <div class="bar">
+          <label class="sel">Franchise <select id="tkFr"></select></label>
+          <label class="sel">Age <select id="tkAge"><option value="0">All</option><option value="3">3 days and above</option><option value="4">4 days and above</option></select></label>
+          <input id="tkQ" type="search" placeholder="Search ticket or customer" aria-label="Search ticket or customer">
+          <button class="btn alt" id="tkXls">Download ticket Excel</button>
+        </div>
+        <div class="wrap" style="max-height:70vh;overflow:auto"><table id="tk"></table></div>
+        <p class="note" id="tkNote"></p>
       </div>
     </section>
 
@@ -378,6 +395,23 @@ function buildPending(a,{i:hi,h}){
   }
   if(!recs.length) throw new Error("No usable calls found in this file.");
   names=pickNames(recs);
+  const AL=[["ticket no"],["customer name","cust name","customer"],["call type"],["product","product name","product category"],["model","model name","model no"],["machine status","warranty status"],null,["service executive name"],["esclation level","escalation level","escalation"],["status","call status","ticket status"],["remarks","pending remarks","remark"],["part code","partcode","part no"],["indent","indent no","indent number"]];
+  const col=AL.map(al=>al?al.map(ix).find(i=>i>=0)??-1:ix("days old"));
+  const absent=COLS.slice(1).filter((c,j)=>col[j]<0);
+  const tseen=new Set(), all=[];
+  for(const r of a.slice(hi+1)){
+    const t=String(r[ix("ticket no")]).trim(); if(!t||tseen.has(t)) continue; tseen.add(t);
+    if(SKIP_TYPES.includes(norm(r[ix("call type")]))||SKIP_REASONS.includes(norm(r[ix("pending reason")]))) continue;
+    const d=Number(r[ix("days old")]); if(isNaN(d)) continue;
+    all.push({k:fkey(r[ix("franchise name")]),e:norm(r[ix("service executive name")]),d,v:["",...col.map(i=>i<0?"":String(r[i]).trim())]});
+  }
+  const tickets=[];
+  EXECS.forEach(([label,en,list],ei)=>{
+    for(const k of new Set(list.map(fkey))){
+      const nm=k==="burathaguntanaresh"?"BURATHAGUNTA NARESH":names[k];
+      all.filter(r=>r.k===k&&(k!=="burathaguntanaresh"||r.e===en)).sort((p,q)=>q.d-p.d).forEach(r=>{r.v[0]=nm;tickets.push({ei,d:r.d,v:r.v})});
+    }
+  });
   const used=new Set(), out=[["Franchise","> 4 Days","> 3 days","h"]]; let g4=0,g3=0;
   for(const [label,en,list] of EXECS){
     const sub=[];
@@ -395,7 +429,7 @@ function buildPending(a,{i:hi,h}){
   out.push(["Grand Total",g4,g3,"t"]);
   const strays={};
   recs.filter(r=>r.d>=3&&!used.has(r)&&EXECS.some(x=>x[1]===r.e)&&!IGNORE.includes(r.k)).forEach(r=>strays[r.f]=(strays[r.f]||0)+1);
-  return {out,strays,total:recs.length+" calls"};
+  return {out,strays,tickets,absent,total:recs.length+" calls"};
 }
 function bookMonth(v){
   let y,m,ts;
@@ -548,7 +582,52 @@ function canvasDD(){
   });
   return cv;
 }
+const COLS=["Franchise Name","Ticket No","Customer Name","Call Type","Product","Model","Machine Status","DAYS OLD","Service Executive Name","ESCLATION LEVEL","Status","Remarks","Part Code","Indent"];
+const EDIT=[10,11,12,13];
+const saved=(()=>{try{return JSON.parse(localStorage.getItem("ap_tk")||"{}")}catch(x){return {}}})();
+const val=(r,i)=>saved[r.v[1]]?.[i]??r.v[i];
+function tkRows(){
+  const P=results.pending; if(!P) return [];
+  const fr=$("tkFr").value,age=+$("tkAge").value,q=$("tkQ").value.trim().toLowerCase();
+  return P.tickets.filter(r=>(sel===""||r.ei===sel)&&(!fr||r.v[0]===fr)&&r.d>=age&&(!q||(r.v[1]+" "+r.v[2]).toLowerCase().includes(q)));
+}
+function renderTk(){
+  const P=results.pending; if(!P) return;
+  const f=$("tkFr"),cur=f.value,list=[...new Set(P.tickets.filter(r=>sel===""||r.ei===sel).map(r=>r.v[0]))];
+  f.innerHTML="";
+  ["",...list].forEach(n=>f.add(new Option(n||"All franchises",n)));
+  f.value=list.includes(cur)?cur:"";
+  drawTk();
+}
+function drawTk(){
+  const t=$("tk"),R=tkRows(); t.innerHTML="";
+  const h=t.insertRow(); COLS.forEach(c=>{const th=document.createElement("th");th.textContent=c;h.appendChild(th)});
+  R.forEach(r=>{
+    const tr=t.insertRow();
+    COLS.forEach((c,i)=>{
+      const td=tr.insertCell();
+      if(!EDIT.includes(i)){td.textContent=r.v[i];return}
+      const el=document.createElement(i===11?"textarea":"input");
+      if(i===11) el.rows=1;
+      el.value=val(r,i); el.setAttribute("aria-label",c+" for ticket "+r.v[1]);
+      el.oninput=()=>{(saved[r.v[1]]=saved[r.v[1]]||{})[i]=el.value;
+        try{localStorage.setItem("ap_tk",JSON.stringify(saved))}catch(x){$("tkNote").textContent="This browser could not save your entry. Download the Excel to keep it."}};
+      td.appendChild(el);
+    });
+  });
+  const miss=results.pending.absent;
+  $("tkNote").textContent=R.length+" tickets. Your entries are saved in this browser by ticket number."+(miss.length?" Not found in the uploaded file: "+miss.join(", ")+".":"");
+}
+$("tkFr").onchange=$("tkAge").onchange=drawTk;
+$("tkQ").oninput=drawTk;
+$("tkXls").onclick=()=>{
+  const ws=XLSX.utils.aoa_to_sheet([COLS,...tkRows().map(r=>COLS.map((c,i)=>i===7?r.d:val(r,i)))]);
+  ws["!cols"]=COLS.map((c,i)=>({wch:i===0||i===2||i===11?32:16}));
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"Pending tickets");
+  XLSX.writeFile(wb,"pending_ticket_details.xlsx");
+};
 function renderPending(){
+  $("tkbox").hidden=false; renderTk();
   const t=$("tbl"); t.className=""; t.innerHTML="";
   visRows().forEach(([a,b,c,k])=>{
     const tr=document.createElement("tr"); if(k!=="r"&&k!=="h") tr.className=k;
@@ -723,6 +802,7 @@ $("cstat").addEventListener("click",e=>{
 });
 function show(res){
   kind=res.kind; const t=$("tbl");
+  $("tkbox").hidden=true;
   if(kind==="appt"){A=res;renderAppt()}
   else if(kind==="dd"){DD=res;renderDD()}
   else if(kind==="css"||kind==="nr"){R=res;R.ord=null;renderRep()}
