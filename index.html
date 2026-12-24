@@ -163,6 +163,11 @@ input.cl{width:72px;font:inherit;font-size:14px;text-align:center;border:1px sol
 #tk input,#tk textarea{font:inherit;color:#000;background:#f8fbff;border:1px solid #c7d2e3;border-radius:4px;padding:3px 5px;width:100px}
 #tk textarea{width:240px;resize:vertical}
 #tkQ{font:inherit;padding:7px 10px;border:1px solid #c7d2e3;border-radius:8px}
+#amcT{border-collapse:collapse;width:100%;font:15px Calibri,Carlito,Arial,sans-serif;color:#000}
+#amcT th,#amcT td{border:1px solid #999;padding:4px 6px;background:#fff;text-align:left}
+#amcT th,#amcT tfoot td{background:#ff0;font-weight:700}
+#amcT input{font:inherit;color:#000;background:#f8fbff;border:1px solid #c7d2e3;border-radius:4px;padding:4px 6px;width:80px}
+#amcT input.rm{width:100%;min-width:180px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -202,7 +207,7 @@ input.cl{width:72px;font:inherit;font-size:14px;text-align:center;border:1px sol
         <h1>Call Reports</h1>
         <p>Upload each Excel from the portal in its own box to get a franchise-wise report for every executive. The closed calls file feeds the CSS and NR reports and is remembered until you replace it.</p>
       </div>
-      <div class="chips"><span class="chip">Anil Kumar</span><span class="chip">Pandu</span><span class="chip">Sanjay</span></div>
+      <div class="chips"><span class="chip">Anil Kumar</span><span class="chip">Pandu</span><span class="chip">Sanjay</span><button class="btn sm" id="amcGo">AMC commitment</button></div>
     </div>
 
     <div id="cards">
@@ -239,6 +244,18 @@ input.cl{width:72px;font:inherit;font-size:14px;text-align:center;border:1px sol
         <p class="note" id="tkNote"></p>
       </div>
     </section>
+
+    <div class="panel" id="amc" style="padding:16px 18px;margin:16px 0">
+      <h2 style="margin:0 0 10px;font-size:18px">AMC commitment</h2>
+      <div class="bar">
+        <label class="sel">Executive <select id="amcEx"></select></label>
+        <label class="sel">Date <input type="date" id="amcDate"></label>
+        <button class="btn" id="amcCopy">Copy for WhatsApp</button>
+        <button class="btn alt" id="amcXls">Download AMC Excel</button>
+      </div>
+      <div class="wrap"><table id="amcT"></table></div>
+      <p class="note" id="amcNote" role="status"></p>
+    </div>
 
     <details class="rules">
       <summary>What is counted</summary>
@@ -916,6 +933,50 @@ document.querySelectorAll(".card").forEach(c=>{
   ["dragleave","drop"].forEach(ev=>c.addEventListener(ev,e=>{e.preventDefault();c.classList.remove("over")}));
   c.addEventListener("drop",e=>handle(e.dataTransfer.files[0],k));
 });
+
+// AMC commitment
+const AH=["Franchise Name","Today’s commitment"];
+const AMC_SKIP=["ONESTA ELECTRONICS","SHIVA SHAKTHI ENTERPRISES","SRI VENKATESWARA REFRIGERATION","BURATHAGUNTA NARESH"].map(fkey);
+const amc=(()=>{try{return JSON.parse(localStorage.getItem("ap_amc")||"{}")}catch(x){return {}}})();
+const amcKey=()=>$("amcDate").value+"|"+$("amcEx").value;
+const amcList=()=>[...new Map(EXECS[+$("amcEx").value][2].map(f=>[fkey(f),fkey(f)==="burathaguntanaresh"?"BURATHAGUNTA NARESH":(names[fkey(f)]||f)])).entries()].filter(([k])=>!AMC_SKIP.includes(k));
+const amcRows=()=>amcList().map(([k,n])=>{const c=amc[amcKey()]?.[k]?.c??"";return {k,n,c,v:[n,c===""?"":+c]}});
+const amcTot=R=>["Total",R.reduce((s,r)=>s+(+r.c||0),0)];
+function drawAmc(){
+  const t=$("amcT"),R=amcRows(); t.innerHTML="";
+  const h=t.createTHead().insertRow(); AH.forEach(c=>{const th=document.createElement("th");th.textContent=c;h.appendChild(th)});
+  const b=t.createTBody(),f=t.createTFoot().insertRow(); amcTot(R).forEach(v=>f.insertCell().textContent=v);
+  R.forEach(r=>{
+    const tr=b.insertRow(); tr.insertCell().textContent=r.n;
+    const el=document.createElement("input"); el.type="number"; el.min=0; el.inputMode="numeric";
+    el.value=r.c; el.setAttribute("aria-label","Commitment for "+r.n);
+    el.oninput=()=>{
+      const day=amc[amcKey()]=amc[amcKey()]||{}; (day[r.k]=day[r.k]||{}).c=el.value;
+      f.cells[1].textContent=amcTot(amcRows())[1];
+      try{localStorage.setItem("ap_amc",JSON.stringify(amc))}catch(z){$("amcNote").textContent="This browser could not save. Download the Excel to keep it."}
+    };
+    tr.insertCell().appendChild(el);
+  });
+  $("amcNote").textContent="Saved in this browser, separately for each date and executive.";
+}
+EXECS.forEach(([l],i)=>$("amcEx").add(new Option(l,i)));
+{const d=new Date();$("amcDate").value=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
+$("amcEx").onchange=$("amcDate").onchange=drawAmc;
+$("amcGo").onclick=()=>$("amc").scrollIntoView({behavior:"smooth"});
+$("amcCopy").onclick=async()=>{
+  const R=amcRows(),T=amcTot(R);
+  const text=["*AMC commitment - "+$("amcEx").selectedOptions[0].text+" - "+$("amcDate").value.split("-").reverse().join("/")+"*",
+    ...R.map(r=>r.n+": "+(r.c===""?"-":r.c)),
+    "*Total: "+T[1]+"*"].join("\n");
+  try{await navigator.clipboard.writeText(text);$("amcNote").textContent="Copied. Paste it into WhatsApp."}catch(x){$("amcNote").textContent="Copy failed. Use Download AMC Excel instead."}
+};
+$("amcXls").onclick=()=>{
+  const R=amcRows(),ws=XLSX.utils.aoa_to_sheet([AH,...R.map(r=>r.v),amcTot(R)]);
+  ws["!cols"]=[{wch:40},{wch:20}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"AMC");
+  XLSX.writeFile(wb,"amc_commitment_"+$("amcDate").value+".xlsx");
+};
+drawAmc();
 
 })();
 </script>
