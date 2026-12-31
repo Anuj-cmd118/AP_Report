@@ -1443,7 +1443,7 @@ text('#copy','Copy image for WhatsApp');text('#png','Save image');text('#xls','S
 const bar=el('<div class="gbar"><span>Executive</span><div class="seg" role="group" aria-label="Executive"></div><span id="svd" role="status">Entries save on this computer</span><button class="btn alt sm" id="bk">Back up entries</button><label class="btn alt sm">Restore<input type="file" id="rs" accept=".json" hidden></label><button class="btn alt sm" id="wipe">Clear entries</button></div>');
 document.querySelector('.page').prepend(bar);document.documentElement.style.setProperty('--gb',bar.offsetHeight+'px');
 let want='';
-const sync=()=>{for(const id of ['ex','fmEx','amcEx']){const s=$(id);if(!s||s.value===want||(id==='amcEx'&&want==='')||(id==='ex'&&$('out').style.display!=='block'))continue;s.value=want;s.dispatchEvent(new Event('change'))}};
+const sync=()=>{for(const id of ['ex','fmEx','amcEx','mpE']){const s=$(id);if(!s||s.value===want||(id==='amcEx'&&want==='')||(id==='ex'&&$('out').style.display!=='block'))continue;s.value=want;s.dispatchEvent(new Event('change'))}};
 ['All','Anil','Pandu','Sanjay'].forEach((n,i)=>{const b=el('<button type="button"></button>');b.textContent=n;b.setAttribute('aria-pressed',!i);
  b.onclick=()=>{want=i?String(i-1):'';bar.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));sync()};bar.querySelector('.seg').append(b)});
 new MutationObserver(sync).observe($('msg'),{childList:true,subtree:true,characterData:true});
@@ -1452,7 +1452,7 @@ const mine=k=>/^(ap_|closed_|fmr_)/.test(k),set=Storage.prototype.setItem;
 Storage.prototype.setItem=function(k,v){const s=$('svd');try{set.call(this,k,v);s.className='';s.textContent='Saved on this computer at '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}catch(e){s.className='bad';s.textContent='Not saved. Download the Excel now.';throw e}};
 $('bk').onclick=()=>{const o={};Object.keys(localStorage).filter(mine).forEach(k=>o[k]=localStorage.getItem(k));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download='service_hub_backup_'+new Date().toISOString().slice(0,10)+'.json';a.click()};
 $('rs').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());const E=Object.entries(o).filter(([k])=>mine(k));if(!E.length)throw 0;if(!confirm('Replace entries on this computer with the ones in this backup?'))return;Object.keys(localStorage).filter(mine).forEach(k=>localStorage.removeItem(k));E.forEach(([k,v])=>localStorage.setItem(k,v));location.reload()}catch(x){alert('That is not a Service Hub backup file.')}};
-$('wipe').onclick=()=>{if(confirm('Clear all remarks, closed call counts, commitments, mail addresses and form details from this computer? Use "Back up entries" first if unsure.')){Object.keys(localStorage).filter(mine).forEach(k=>localStorage.removeItem(k));location.reload()}};
+$('wipe').onclick=()=>{if(confirm('Clear all remarks, closed call counts, commitments, monthly performance figures, mail addresses and form details from this computer? Use "Back up entries" first if unsure.')){Object.keys(localStorage).filter(mine).forEach(k=>localStorage.removeItem(k));location.reload()}};
 // offline
 if(!window.XLSX||!window.JSZip||!window.pdfjsLib)bar.after(el('<div id="offline" role="alert">Some tools did not load. Connect to the internet and reload this page before adding files.</div>'));
 // closed calls upload resets typed counts: ask first
@@ -1500,7 +1500,7 @@ document.querySelector('#rp .bar').prepend(all);
 (()=>{const $=id=>document.getElementById(id);
 const scope=document.createElement('div');scope.id='scope';document.querySelector('.gbar').append(scope);
 const show=()=>{const n=document.querySelector('.seg [aria-pressed=true]').textContent,h=location.hash;
-scope.textContent=h==='#mails'?'Executive choice does not change approval mails.':h==='#fmr'?n+': applies to the franchisee list and the ZIP download.':n+': applies to all five reports and the ticket table. AMC commitment shows one executive at a time'+(n==='All'?' (see its own Executive box).':'.')};
+scope.textContent=h==='#perf'?n+': applies to the franchisee list and the performance table.':h==='#mails'?'Executive choice does not change approval mails.':h==='#fmr'?n+': applies to the franchisee list and the ZIP download.':n+': applies to all five reports and the ticket table. AMC commitment shows one executive at a time'+(n==='All'?' (see its own Executive box).':'.')};
 addEventListener('hashchange',show);document.querySelector('.seg').addEventListener('click',show);show();
 const zone=(z,input,title)=>{if(!z)return;z.classList.add('zone');z.insertAdjacentHTML('afterbegin','<b style="display:block">'+title+'</b>');
 z.ondragover=e=>{e.preventDefault();z.classList.add('over')};z.ondragleave=()=>z.classList.remove('over');
@@ -1514,6 +1514,126 @@ const key='<p class="key"><span style="background:#e3efff">Blue: read from SAP P
 $('rpF').insertAdjacentHTML('beforebegin',key);$('mlF').insertAdjacentHTML('beforebegin',key);
 $('cstat').addEventListener('click',e=>{if(e.target.dataset.clear&&!confirm('Clear the closed calls file and any counts you typed?'))e.stopImmediatePropagation()},true);
 for(const id of ['tk','amcT'])$(id).addEventListener('keydown',e=>{if(e.key!=='Enter'||e.shiftKey||!e.target.matches('input,textarea'))return;e.preventDefault();const td=e.target.closest('td'),r=td.parentElement.nextElementSibling;r?.cells[td.cellIndex]?.querySelector('input,textarea')?.focus()});
+})();
+</script>
+<style>
+#mpr{font:14px system-ui,Arial,sans-serif;background:#fff;color:#000;border:1px solid #c9ced4;padding:16px;margin:16px 0}
+label:has(#mpE){display:none}
+#mpr label,#mpr button,#mpr select{margin:0 10px 10px 0;font:inherit}
+#mpr .w{overflow-x:auto}#mpr table{border-collapse:collapse}
+#mpr td,#mpr th{border:1px solid #000;padding:3px 9px;text-align:center;white-space:nowrap}
+#mpr .l{text-align:left}#mpr th{background:#ffff00}#mpr tr.b td{font-weight:700}
+</style>
+<div id="mpr">
+<div class="ph"><div><h1>Franchise performance</h1><p>Month-wise calls, essentials, accessories and revenue per call for each franchisee.</p></div></div>
+<label>Calls Registered and Sales Register Excel files <input type="file" id="mpF" multiple accept=".xlsx,.xls"></label><br>
+<label>Executive <select id="mpE"><option value="">All executives</option></select></label>
+<label>Franchisee <select id="mpFr"></select></label>
+<label>Last column <select id="mpM"><option>Sum</option><option>Average</option></select></label>
+<button type="button" id="mpX">Download Excel</button><button type="button" id="mpC">Copy image for WhatsApp</button><button type="button" id="mpD">Clear data</button>
+<p id="mpN" role="status"></p><div class="w"><table id="mpT"></table></div>
+</div>
+<script>
+(()=>{
+const box=document.getElementById('mpr'),page=document.querySelector('.page'),nav=document.querySelector('.side .nav');
+if(page&&nav){
+ const view=document.createElement('section');view.className='view';view.id='view-perf';view.appendChild(box);page.appendChild(view);
+ const link=document.createElement('a');link.href='#perf';link.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Franchise performance';nav.appendChild(link);
+ const go=()=>{const on=location.hash==='#perf';view.classList.toggle('on',on);link.classList.toggle('on',on);if(!on)return;
+  page.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v===view));nav.querySelectorAll('a[data-v]').forEach(a=>a.classList.remove('on'));
+  document.getElementById('subnav').style.display='none';const sc=document.getElementById('scope');if(sc)sc.textContent=document.querySelector('.seg [aria-pressed=true]').textContent+': applies to the franchisee list and the performance table.'};
+ addEventListener('hashchange',go);go();
+}
+const $=i=>document.getElementById(i),KEY='ap_mpr2',MN='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+let D={c:{},s:{},n:{}};try{D=JSON.parse(localStorage.getItem(KEY))||D}catch(e){}
+const ROWS=[
+['Calls','Installation calls received - Total','ir'],['','   Received TL','irT'],['','   Received FL','irF'],['','   Received other products','irO'],
+['','Installation calls closed - Total','ic'],['','   Closed TL','icT'],['','   Closed FL','icF'],['','   Closed other products','icO'],
+['','SVC received','sr'],['','SVC closed','sc'],['','MC closed','mc'],['','CCP closed','cc'],
+['Essentials','FL LD billed','e1'],['','TL LD billed','e2'],['','Descale billed','e3'],['','DW products billed','e4'],['','Essentials others','e5'],
+['Accessories','FL trolley','a1'],['','TL trolley','a2'],['','Adj trolley','a3'],['','FNC','a4'],['','Stabilizers','a5'],['','Candles','a6'],['','Covers','a7'],
+['Revenue','Ess rev per call','er'],['','Acc rev per call','ar']];
+// Item rules. Change these if an item lands in the wrong row.
+function item(group,d){d=d.toUpperCase();
+ if(group==='ADDTTVE'){if(/DISH|\bIDW\b/.test(d))return'e4';if(/DESCAL/.test(d))return'e3';
+  if(/FLUFF.*(DETERGENT|DTRGNT)/.test(d)){if(/\bTL\b/.test(d))return'e2';if(/\bFL\b/.test(d))return'e1'}return'e5'}
+ if(group==='ACCESRY'){if(/ADJUSTABLE TROLL?EY/.test(d))return'a3';if(/TL PEDESTAL/.test(d))return'a2';if(/PEDESTAL|TROLL?EY/.test(d))return'a1';
+  if(/CARTRIDGE|CANDLE/.test(d))return'a6';if(/AQUA APPLIANCE|\bFNC\b/.test(d))return'a4';if(/STABILI[SZ]ER/.test(d))return'a5';if(/COVER/.test(d))return'a7'}
+}
+const month=v=>{let y,m;if(v instanceof Date){const d=new Date(+v+43200000);y=d.getFullYear();m=d.getMonth()+1}else{const x=String(v).match(/^(\d+)\/\d+\/(\d{4})/);if(!x)return;m=+x[1];y=+x[2]}return y*100+m};
+function add(o,mk,code,k,v){const a=(o[mk]=o[mk]||{}),b=(a[code]=a[code]||{});b[k]=(b[k]||0)+v}
+function read(a,out,seen){
+ const hi=a.findIndex(r=>r.includes('Ticket No')&&r.includes('Call Type')||r.includes('Billing Date')&&r.includes('Sold-to party'));
+ if(hi<0)throw Error('not a Calls Registered or Sales Register export');
+ const h=a[hi],g=(r,n)=>{const i=h.indexOf(n);if(i<0)throw Error('missing column '+n);return r[i]},calls=h.includes('Ticket No'),mine=new Set();
+ for(const r of a.slice(hi+1)){
+  const mk=month(g(r,calls?'Call Book Date':'Billing Date'));if(!mk)continue;
+  const code=String(g(r,calls?'FrCode':'Sold-to party')).trim(),id=(calls?'c':'s')+g(r,calls?'Ticket No':'Billing Document');
+  if(seen.has(id)||calls&&mine.has(id))continue;mine.add(id);
+  D.n[code]=String(g(r,calls?'Franchise Name':'Sold Party Name')).trim();
+  if(calls){
+   const t=String(g(r,'Call Type')).toUpperCase(),done=/^(closed|resolved \(soft closure\))$/i.test(g(r,'Status')),o=out.c;
+   add(o,mk,code,'_',0);
+   if(t==='INSTALLATION CALL'){const s=g(r,'Product')!=='WM'?'O':/\bTL|^TL/i.test(g(r,'Model'))?'T':'F';
+    add(o,mk,code,'ir',1);add(o,mk,code,'ir'+s,1);if(done){add(o,mk,code,'ic',1);add(o,mk,code,'ic'+s,1)}}
+   if(t==='SERVICE CALL'){add(o,mk,code,'sr',1);if(done)add(o,mk,code,'sc',1)}
+   if(done&&t==='MANDATORY CALLS')add(o,mk,code,'mc',1);
+   if(done&&t==='COURTESY VISIT')add(o,mk,code,'cc',1);
+  }else{
+   add(out.s,mk,code,'_',0);
+   const k=item(g(r,'Material Group'),String(g(r,'Material Description')));
+   if(k){add(out.s,mk,code,k,+g(r,'Invoiced Quantity')||0);add(out.s,mk,code,k[0]==='e'?'ev':'av',+g(r,'Basic Rate (ZBRT)')||0)}
+  }
+ }
+ mine.forEach(x=>seen.add(x));
+}
+$('mpF').onchange=async e=>{
+ const out={c:{},s:{}},seen=new Set(),bad=[];
+ for(const f of e.target.files){$('mpN').textContent='Reading '+f.name+'…';await new Promise(r=>setTimeout(r,30));
+  try{const wb=XLSX.read(await f.arrayBuffer(),{cellDates:true,dense:true});read(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''}),out,seen)}
+  catch(x){bad.push(f.name+': '+x.message)}}
+ Object.assign(D.c,out.c);Object.assign(D.s,out.s);e.target.value='';
+ let note=bad.join('. ');try{localStorage.setItem(KEY,JSON.stringify(D))}catch(x){note+=' Could not save in this browser.'}
+ fill();$('mpN').textContent=note||'Done. Uploading a month again replaces that month.';
+};
+const mine=c=>{if(typeof EXECS==='undefined')return true;const e=$('mpE').value;return EXECS.some((x,i)=>(e===''||i===+e)&&x[2].some(f=>fkey(f)===fkey(D.n[c])))};
+if(typeof EXECS!=='undefined')EXECS.forEach((x,i)=>$('mpE').add(new Option(x[0],i)));
+function fill(){const cur=$('mpFr').value,l=Object.keys(D.n).filter(mine).sort((a,b)=>D.n[a].localeCompare(D.n[b]));
+ $('mpFr').replaceChildren(new Option('All franchises',''),...l.map(c=>new Option(D.n[c],c)));$('mpFr').value=l.includes(cur)?cur:'';draw()}
+function table(){
+ const all=[...new Set([...Object.keys(D.c),...Object.keys(D.s)])].map(Number),fy=k=>Math.floor(k/100)-(k%100<4),Y=all.length?Math.max(...all.map(fy)):new Date().getFullYear();
+ let ms=[8,9,10,11,12,1,2,3];const early=[4,5,6,7].filter(m=>all.includes(Y*100+m));ms=[...early,...ms];
+ const codes=$('mpFr').value?[$('mpFr').value]:Object.keys(D.n).filter(mine);
+ const V=ms.map(m=>{const k=(m<4?Y+1:Y)*100+m,t={};for(const p of['c','s']){if(!D[p][k])continue;t[p]=1;for(const c of codes)for(const [n,v] of Object.entries(D[p][k][c]||{}))t[n]=(t[n]||0)+v}
+  t.calls=(t.ic||0)+(t.mc||0);return t});
+ const avg=$('mpM').value==='Average',fix=v=>v===''?'':Math.round(v*100)/100;
+ const body=ROWS.map(([g,label,k])=>{
+  const rev=k==='er'||k==='ar',src=rev?'s':/^[ea]\d/.test(k)?'s':'c',val=k==='er'?'ev':'av';
+  const cells=V.map(t=>rev?(t.c&&t.s&&t.calls?(t[val]||0)/t.calls:''):t[src]?t[k]||0:'');
+  const have=cells.filter(x=>x!=='');let last=have.length?have.reduce((a,b)=>a+b,0):'';
+  if(have.length&&avg)last/=have.length;
+  else if(have.length&&rev){const u=V.filter(t=>t.c&&t.s&&t.calls);last=u.reduce((a,t)=>a+(t[val]||0),0)/u.reduce((a,t)=>a+t.calls,0)}
+  return [g,label,...cells.map(fix),fix(last)]});
+ const name=$('mpFr').value?D.n[$('mpFr').value]:'All franchises';
+ return [['Franchise name',name,...ms.map(m=>MN[m-1]),$('mpM').value],...body];
+}
+function draw(){const t=$('mpT');t.innerHTML='';table().forEach((r,i)=>{const tr=t.insertRow();if(/Total/.test(r[1]))tr.className='b';
+ r.forEach((v,j)=>{const c=document.createElement(i?'td':'th');c.textContent=v;if(j<2)c.className='l';if(i&&!j){if(!v)return;let n=1;const a=table.last;while(a[i+n]&&!a[i+n][0])n++;c.rowSpan=n}tr.appendChild(c)})})}
+const render=draw;draw=()=>{table.last=table();render()};
+$('mpFr').onchange=$('mpM').onchange=()=>draw();
+$('mpE').onchange=()=>{$('mpFr').value='';fill()};
+$('mpX').onclick=()=>{const ws=XLSX.utils.aoa_to_sheet(table()),wb=XLSX.utils.book_new();ws['!cols']=[{wch:16},{wch:34}];XLSX.utils.book_append_sheet(wb,ws,'Performance');XLSX.writeFile(wb,'franchise_performance.xlsx')};
+$('mpC').onclick=async()=>{
+ const T=table(),cv=document.createElement('canvas'),g=cv.getContext('2d'),f='15px Arial';g.font='bold '+f;
+ const W=T[0].map((_,j)=>Math.max(64,...T.map(r=>g.measureText(r[j]).width+18))),H=24;
+ cv.width=(W.reduce((a,b)=>a+b)+2)*2;cv.height=(T.length*H+2)*2;g.scale(2,2);g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.textBaseline='middle';
+ T.forEach((r,i)=>{let x=1;r.forEach((v,j)=>{const y=1+i*H;if(!i){g.fillStyle='#ff0';g.fillRect(x,y,W[j],H)}g.strokeRect(x,y,W[j],H);g.fillStyle='#000';g.font=(!i||!j||/Total/.test(r[1])?'bold ':'')+f;g.fillText(v,x+8,y+H/2);x+=W[j]})});
+ const blob=new Promise(ok=>cv.toBlob(ok,'image/png'));
+ try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);$('mpN').textContent='Image copied. Paste it into WhatsApp.'}
+ catch(x){const a=document.createElement('a');a.href=URL.createObjectURL(await blob);a.download='franchise_performance.png';a.click();$('mpN').textContent='Copy was blocked, so the image was downloaded.'}
+};
+$('mpD').onclick=()=>{if(confirm('Clear the saved monthly figures?')){D={c:{},s:{},n:{}};localStorage.removeItem(KEY);fill()}};
+fill();
 })();
 </script>
 </body>
