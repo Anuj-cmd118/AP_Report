@@ -321,6 +321,7 @@ input,select,textarea{border-radius:3px!important}
     <div class="panel" style="padding:16px 18px;margin-bottom:16px">
       <label class="sel">Mail type <select id="mlType"><option value="rp">Product replacement request</option><option value="ex">Product exchange approval</option><option value="rf">AMC refund approval</option><option value="bk">AMC refund: customer bank details</option></select></label>
       <div class="mlg" id="mlHead"></div>
+      <p id="mlPdfRow" style="margin:14px 0 0"><label><b>Fill from SAP call PDF</b> <input type="file" id="mlPdf" accept="application/pdf,.pdf"></label></p>
       <h3 style="margin:14px 0 0;font-size:15px">Details</h3>
       <div class="mlg" id="mlF"></div>
       <p style="margin:14px 0 0"><label>Add images <input type="file" id="mlImg" accept="image/*,.pdf" multiple></label> <span class="note" id="mlList"></span></p>
@@ -1095,7 +1096,8 @@ $("rpPdf").onchange=async e=>{
     const got=rpParse(P);
     if(!got.ticket){note.textContent="No Service Order ID found. Upload the SAP call printout, not a photo or scan.";return}
     $("rpNew").click();
-    for(const k in got) if(got[k]&&rpEls[k]){rpEls[k].value=got[k];rp[k]=got[k]}
+    for(const k in got) if(got[k]&&rpEls[k]){rpEls[k].value=got[k];rp[k]=got[k];rpEls[k].className="pdf"}
+    rp._pdf=Object.keys(got).filter(k=>got[k]&&rpEls[k]);
     rpStore(); window.mlRefresh?.();
     const miss=Object.keys(got).filter(k=>!got[k]);
     note.textContent="Filled "+(Object.keys(got).length-miss.length)+" fields."+(miss.length?" Enter by hand: "+miss.join(", ")+".":"");
@@ -1175,11 +1177,11 @@ for(const line of RF.split("\n")){
   const opts=type&&(type[0]==="@"?RL[type.slice(1)]:type.includes(",")?type.split(","):null);
   const el=document.createElement(opts?"select":type==="area"?"textarea":"input");
   if(opts) ["",...opts].forEach(o=>el.add(new Option(o||"Select",o))); else if(type==="date") el.type="date";
-  el.value=rp[k]||""; el.oninput=()=>{rp[k]=el.value;rpStore()};
+  el.value=rp[k]||""; if(el.value)el.className=rp._pdf?.includes(k)?"pdf":"typed"; el.oninput=()=>{rp[k]=el.value;rp._pdf=(rp._pdf||[]).filter(x=>x!==k);rpStore()};
   const l=document.createElement("label"); l.append(label,el); rpGrid.appendChild(l); rpEls[k]=el;
 }
 $("rpGo").onclick=()=>{location.hash="mails";$("mlType").value="rp";$("mlType").onchange();$("rp").open=true;$("rp").scrollIntoView({behavior:"smooth"})};
-$("rpNew").onclick=()=>{for(const k in rpEls) if(!KEEP.includes(k)){rpEls[k].value="";delete rp[k]} rpStore();window.mlRefresh?.();$("rpNote").textContent="Cleared. Branch and staff names are kept."};
+$("rpNew").onclick=e=>{if(e?.isTrusted&&!confirm("Clear this customer's details? Branch and staff names are kept."))return;delete rp._pdf;for(const k in rpEls)if(!KEEP.includes(k))rpEls[k].className="";for(const k in rpEls) if(!KEEP.includes(k)){rpEls[k].value="";delete rp[k]} rpStore();window.mlRefresh?.();$("rpNote").textContent="Cleared. Branch and staff names are kept."};
 const xml=v=>v.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 const rpVal=k=>{if(k==="today") return new Date().toLocaleDateString("en-GB");const v=rpEls[k]?.value||"";return rpEls[k]?.type==="date"?v.split("-").reverse().join("."):v};
 async function rpMake(t){
@@ -1190,7 +1192,7 @@ async function rpMake(t){
   }
   return {name:(rpVal("name")||"customer").replace(/[^\w]+/g,"_")+"_REPLACEMENT_"+t+"."+ext,type:"application/octet-stream",blob:await z.generateAsync({type:"blob",compression:"DEFLATE"})};
 }
-window.rpMake=rpMake; window.rpVal=rpVal;
+window.rpData=rp; window.rpMake=rpMake; window.rpVal=rpVal;
 $("rp").querySelectorAll("[data-t]").forEach(b=>b.onclick=async()=>{
   try{
     const f=await rpMake(b.dataset.t), a=document.createElement("a");
@@ -1220,15 +1222,16 @@ const find=(s,i,code)=>(S[s]||[]).find(r=>+r[i]===+code);
 const M=[['Ins 6hrs',4,27,0,'p','Installation closure within 6 hours'],['SVC 24hrs',5,28,0,'p','Service closure within 24 hours'],['>2 Days Avg %',6,29,1,'p','Pending ageing beyond 2 days'],['>4 Days %',7,30,1,'p','Pending ageing beyond 4 days'],['NR %',9,31,1,'p','NR calls'],['CSS',10,32,0,'p','CSS score'],['CSS Resp',11,33,0,'p','CSS response rate'],['Repeat%',12,34,1,'p','Repeat calls'],['MC Closure%',13,35,0,'p','MC closure'],['H.clos > 3D',14,36,1,'n','Hard closure delay'],['RFC+OG Can.',16,39,1,'p','RFC+OG cancellations'],['SA Att >25 days',17,40,0,'p','SA attendance'],['SA Prod.',18,41,0,'n','SA productivity'],['AMC No%',19,42,0,'p','AMC numbers'],['AMC Value%',20,43,0,'p','AMC value'],['AMC-AMC',21,44,0,'p','AMC-AMC conversion'],['WTY-AMC',22,45,0,'p','WTY-AMC conversion'],['ACC %',23,46,0,'p','Accessory billing'],['ESS %',24,47,0,'p','ESS billing'],['ESS/call',25,48,0,'n','ESS per call']];
 const fmt=(m,v)=>m[4]==='p'?pc(v,/NR|Days/.test(m[0])?2:1):n1(v);
 const miss=(m,r)=>num(r[m[1]])&&num(T[m[1]])&&(m[3]?r[m[1]]>T[m[1]]+1e-9:r[m[1]]<T[m[1]]-1e-9);
+const near=(m,r)=>m[4]==='p'&&num(r[m[1]])&&num(T[m[1]])&&!miss(m,r)&&r[m[1]]!==(m[3]?0:1)&&Math.abs(r[m[1]]-T[m[1]])<=0.02+1e-9;
 const TB='border-collapse:collapse;margin:8px 0;font-size:12px',TD='border:1px solid #999;padding:4px 7px;text-align:center';
-const table=(head,rows)=>`<table style="${TB}"><tr>${head.map(h=>`<th style="${TD};background:#ddebf7">${esc(h)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td style="${TD}">${c&&c.bad!==undefined?`<span style="color:#c00000;font-weight:bold">${esc(c.bad)}</span>`:esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+const table=(head,rows)=>`<table style="${TB}"><tr>${head.map(h=>`<th style="${TD};background:#ddebf7">${esc(h)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td style="${TD}">${c&&c.warn!==undefined?`<span style="color:#9a5b00;font-weight:bold">${esc(c.warn)}</span>`:c&&c.bad!==undefined?`<span style="color:#c00000;font-weight:bold">${esc(c.bad)}</span>`:esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
 const P=t=>`<p style="margin:6px 0">${t}</p>`,UL=a=>`<ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul>`,H=t=>`<p style="margin:16px 0 4px;color:#0070c0"><b>${t}</b></p>`;
 function build(r,o={}){const code=r[1],name=String(r[3]).trim(),bad=k=>miss(M.find(m=>m[0]===k),r),tg=i=>T[i];
  const lost=M.map(m=>({m,l:(T[m[2]]||0)-(r[m[2]]||0)})).filter(x=>x.l>0&&(miss(x.m,r)||x.m[1]===17)).sort((a,b)=>b.l-a.l);
  const rank=r[52],score=r[51],total=FR.length;
  const level=rank<=total/3?'good, but there are still gaps to close':rank<=total*2/3?'average and needs improvement':'below expectations and requires immediate corrective action';
  let h=P(`Dear ${esc(o.owner?'Mr '+o.owner:'Business Partner')},`)+P(`Please find the Franchise Monthly Review of <b>${esc(name)}</b> for ${esc(MON)}.`);
- h+=table(['Fr Name',...M.map(m=>m[0]),'Final score','Overall Rank','Service Rank'],[['Target',...M.map(m=>num(T[m[1]])?fmt(m,T[m[1]]):'-'),100,'-','-'],[name,...M.map(m=>miss(m,r)?{bad:fmt(m,r[m[1]])}:fmt(m,r[m[1]])),n1(score),rank,r[54]??'-']]);
+ h+=table(['Fr Name',...M.map(m=>m[0]),'Final score','Overall Rank','Service Rank'],[['Target',...M.map(m=>num(T[m[1]])?fmt(m,T[m[1]]):'-'),100,'-','-'],[name,...M.map(m=>miss(m,r)?{bad:fmt(m,r[m[1]])}:near(m,r)?{warn:fmt(m,r[m[1]])}:fmt(m,r[m[1]])),n1(score),rank,r[54]??'-']]);
  h+=H('Summary:')+P(`Overall performance is ${level}. Final score is <b>${n1(score)}/100</b>, overall rank <b>${rank}</b> of ${total} (service rank ${r[54]??'-'}).`);
  if(lost.length)h+=P(`Require immediate corrective action in ${lost.slice(0,2).map(x=>x.m[5]).join(' and ')}.`)+P('Major score loss is due to:')+UL(lost.map(x=>`${x.m[5]} (${n1(x.l)} marks lost)`));
  h+=H('Areas of concern:');const focus=[];
@@ -1308,22 +1311,25 @@ function table(title,f,keys,src){
   return '<table style="border-collapse:collapse;margin-bottom:12px"><tr><th colspan="2" style="border:1px solid #000;padding:4px 8px;background:#ff0">'+title+"</th></tr>"+keys.split(" ").map(k=>"<tr>"+td+esc(lab[k])+"</td>"+td+esc(f[k])+"</td></tr>").join("")+"</table>";
 }
 // only addresses are remembered; customer and bank details are never stored
+let cfg={};try{cfg=JSON.parse(localStorage.getItem("ap_settings"))||{}}catch(x){}
+const DEF=SIG.replace(/<br>/g,"\n");
 const saved=(()=>{try{return JSON.parse(localStorage.getItem("ap_mail")||"{}")}catch(x){return {}}})();
 let vals={},files=[],H={},F={};
 const type=()=>$("mlType").value;
 function field(box,k,label,value,on){
   const l=document.createElement("label"),el=document.createElement("input");
-  el.value=value; el.autocomplete="off"; el.oninput=on; l.append(label,el); $(box).appendChild(l); return el;
+  el.value=value; el.autocomplete="off"; if(box==="mlF"&&type()==="rp"&&value)el.className=window.rpData?._pdf?.includes(k)&&vals.rp?.[k]===undefined?"pdf":"typed"; el.oninput=on; l.append(label,el); $(box).appendChild(l); return el;
 }
 function body(){
   const f={}; for(const k in F) f[k]=F[k].value.trim();
-  $("mlBody").innerHTML='<div style="font-family:Calibri,Arial,sans-serif;font-size:14px;color:#000">'+T[type()].body(f)+'<p style="margin:14px 0 0">'+SIG+"</p></div>";
+  $("mlBody").innerHTML='<div style="font-family:Calibri,Arial,sans-serif;font-size:14px;color:#000">'+T[type()].body(f)+'<p style="margin:14px 0 0">'+esc(cfg.sig??DEF).replace(/\n/g,"<br>")+"</p></div>";
   H.subject.value=T[type()].subject(f);
 }
 function setup(){
+  $("mlPdfRow").hidden=type()!=="rp";
   const t=T[type()],o=saved[type()]||{},v=vals[type()]=vals[type()]||{};
   $("mlHead").innerHTML="";$("mlF").innerHTML="";H={};F={};
-  for(const [k,label,def] of [["from","From",ME],["to","To",t.to],["cc","Cc",t.cc],["subject","Subject",""]])
+  for(const [k,label,def] of [["from","From",cfg.from??ME],["to","To",cfg[type()+"_to"]??t.to],["cc","Cc",cfg[type()+"_cc"]??t.cc],["subject","Subject",""]])
     H[k]=field("mlHead",k,label,o[k]??def,()=>{if(k==="subject")return;(saved[type()]=saved[type()]||{})[k]=H[k].value;try{localStorage.setItem("ap_mail",JSON.stringify(saved))}catch(x){}});
   for(const line of t.fields.split("\n")){
     const [k,label]=line.split("|");
@@ -1351,10 +1357,23 @@ $("mlDl").onclick=async()=>{
   const miss=Object.values(F).filter(e=>!e.value.trim()).length;
   $("mlNote").textContent="Draft downloaded with "+all.length+" attachment(s)."+(miss?" "+miss+" field(s) are blank.":"");
 };
+$("mlPdf").onchange=async e=>{await $("rpPdf").onchange(e);$("mlNote").textContent=$("rpNote").textContent};
 $("mlImg").onchange=e=>{files.push(...e.target.files);e.target.value="";list()};
 $("mlClr").onclick=()=>{vals={};files=[];list();setup();$("mlNote").textContent=""};
 $("mlType").onchange=()=>{files=[];list();setup()};
 setup();
+{const d=document.createElement("details");d.className="panel";d.id="st";
+d.innerHTML='<summary style="font-weight:700;cursor:pointer">Mail settings (sender, signature, default recipients)</summary><div class="mlg"></div><label style="display:block;margin-top:10px">Signature<textarea rows="6" style="display:block;width:100%;font:inherit"></textarea></label><p><button type="button" class="btn">Save settings</button> <span class="note" role="status"></span></p>';
+$("mlType").closest(".panel").before(d);
+const box=d.querySelector(".mlg"),sig=d.querySelector("textarea"),note=d.querySelector(".note"),els={};
+const rows=[["from","From",ME]];
+for(const [k,label] of [["rp","Replacement"],["ex","Exchange"],["rf","AMC refund"],["bk","Bank details"]])rows.push([k+"_to",label+": To",T[k].to],[k+"_cc",label+": Cc",T[k].cc]);
+for(const [k,label,def] of rows){const l=document.createElement("label"),i=document.createElement("input");i.value=cfg[k]??def;l.append(label,i);box.append(l);els[k]=i}
+sig.value=cfg.sig??DEF;
+d.querySelector("button").onclick=()=>{const next={sig:sig.value};for(const k in els)next[k]=els[k].value.trim();
+for(const t in saved)for(const k of ["from","to","cc"])delete saved[t][k];
+try{localStorage.setItem("ap_settings",JSON.stringify(next));localStorage.setItem("ap_mail",JSON.stringify(saved));note.textContent="Settings saved on this computer."}catch(x){note.textContent="Could not save in this browser."}
+cfg=next;setup()};}
 window.mlRefresh=()=>{if(type()==="rp"){vals.rp={};setup()}};
 $("rp").addEventListener("input",window.mlRefresh);
 })();
@@ -1389,6 +1408,112 @@ addEventListener("scroll",later,{passive:true});addEventListener("hashchange",la
 const tk=q("#tkbox");if(tk) new MutationObserver(later).observe(tk,{attributes:true});
 const top=q(".top");if(top) document.documentElement.style.setProperty("--top",(top.offsetHeight||56)+"px");
 spy();
+})();
+</script>
+<style id="ux">
+.gbar{position:sticky;top:0;z-index:9;display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid var(--line);border-top:0;padding:8px 12px;margin:-30px 0 18px}
+.gbar .seg{display:flex}.gbar .seg button{font:600 13px inherit;font-family:inherit;padding:7px 14px;border:1px solid var(--line);margin-left:-1px;background:#fff;cursor:pointer}
+.gbar .seg button[aria-pressed=true]{background:var(--navy);color:#fff}
+#svd{margin-left:auto;font-size:12.5px;color:var(--mute)}#svd.bad{color:#b3261e;font-weight:700}
+.jump{top:var(--gb,52px)}
+.drop{border:2px dashed var(--navy-3);background:#fff;padding:20px;margin-bottom:12px;text-align:center}
+.drop.over{background:var(--accent-soft);border-color:var(--amber)}
+.drop b{display:block;font-size:17px}.drop p{margin:4px 0 10px;color:var(--mute)}
+.need{font-size:11.5px;color:var(--mute);line-height:1.4}
+#dropMsg{white-space:pre-line;font-weight:600}
+#ex,#fmEx{display:none}label.sel:has(#ex),label.fld:has(#fmEx){display:none}
+#out .bar{position:sticky;bottom:0;order:2;background:#fff;border-top:2px solid var(--ink);padding:10px 0;margin:0;z-index:5}
+#out>.panel:first-child{display:flex;flex-direction:column}
+#copy,#amcCopy,#mlDl,#fmAll{background:var(--amber);border-color:var(--amber);color:#151a1f;min-height:42px}
+input.typed{background:#fff4d6!important;border-color:#c98700!important}
+input.pdf,textarea.pdf{background:#e3efff!important;border-color:#2563eb!important}
+#offline{background:#b3261e;color:#fff;padding:10px 14px;margin-bottom:12px;font-weight:600}
+@media(max-width:860px){.gbar{position:static;margin-top:-22px}}
+</style>
+<script id="uxjs">
+(()=>{
+const $=id=>document.getElementById(id),el=(h)=>{const d=document.createElement('div');d.innerHTML=h;return d.firstElementChild};
+const text=(s,t)=>{const e=document.querySelector(s);if(e)e.textContent=t};
+// labels
+const nav=document.querySelectorAll('.nav a[data-v]'),names={home:'Daily reports',mails:'Approval mails',fmr:'Monthly reviews'};
+nav.forEach(a=>{a.lastChild.textContent=names[a.dataset.v]});
+text('#view-home h1','Daily reports');text('#view-mails h1','Approval mails');text('#view-fmr h1','Monthly reviews');
+text('#copy','Copy image for WhatsApp');text('#png','Save image');text('#xls','Save Excel');text('#mlDl','Download email draft (.eml)');text('#fmAll','Download all reviews (.zip)');
+// global bar
+const bar=el('<div class="gbar"><span>Executive</span><div class="seg" role="group" aria-label="Executive"></div><span id="svd" role="status">Entries save on this computer</span><button class="btn alt sm" id="bk">Back up entries</button><label class="btn alt sm">Restore<input type="file" id="rs" accept=".json" hidden></label><button class="btn alt sm" id="wipe">Clear entries</button></div>');
+document.querySelector('.page').prepend(bar);document.documentElement.style.setProperty('--gb',bar.offsetHeight+'px');
+let want='';
+const sync=()=>{for(const id of ['ex','fmEx','amcEx']){const s=$(id);if(!s||s.value===want||(id==='amcEx'&&want==='')||(id==='ex'&&$('out').style.display!=='block'))continue;s.value=want;s.dispatchEvent(new Event('change'))}};
+['All','Anil','Pandu','Sanjay'].forEach((n,i)=>{const b=el('<button type="button"></button>');b.textContent=n;b.setAttribute('aria-pressed',!i);
+ b.onclick=()=>{want=i?String(i-1):'';bar.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));sync()};bar.querySelector('.seg').append(b)});
+new MutationObserver(sync).observe($('msg'),{childList:true,subtree:true,characterData:true});
+// saved indicator, backup, clear
+const mine=k=>/^(ap_|closed_|fmr_)/.test(k),set=Storage.prototype.setItem;
+Storage.prototype.setItem=function(k,v){const s=$('svd');try{set.call(this,k,v);s.className='';s.textContent='Saved on this computer at '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}catch(e){s.className='bad';s.textContent='Not saved. Download the Excel now.';throw e}};
+$('bk').onclick=()=>{const o={};Object.keys(localStorage).filter(mine).forEach(k=>o[k]=localStorage.getItem(k));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download='service_hub_backup_'+new Date().toISOString().slice(0,10)+'.json';a.click()};
+$('rs').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());const E=Object.entries(o).filter(([k])=>mine(k));if(!E.length)throw 0;if(!confirm('Replace entries on this computer with the ones in this backup?'))return;Object.keys(localStorage).filter(mine).forEach(k=>localStorage.removeItem(k));E.forEach(([k,v])=>localStorage.setItem(k,v));location.reload()}catch(x){alert('That is not a Service Hub backup file.')}};
+$('wipe').onclick=()=>{if(confirm('Clear all remarks, closed call counts, commitments, mail addresses and form details from this computer? Use "Back up entries" first if unsure.')){Object.keys(localStorage).filter(mine).forEach(k=>localStorage.removeItem(k));location.reload()}};
+// offline
+if(!window.XLSX||!window.JSZip||!window.pdfjsLib)bar.after(el('<div id="offline" role="alert">Some tools did not load. Connect to the internet and reload this page before adding files.</div>'));
+// closed calls upload resets typed counts: ask first
+const cc=document.querySelector('.card[data-k=closedsrc]'),typed=()=>['closed_css','closed_nr'].some(k=>(localStorage.getItem(k)||'{}')!=='{}');
+const guard=e=>{if(typed()&&!confirm('A new closed calls file replaces the closed call counts you typed. Continue?')){e.stopImmediatePropagation();e.preventDefault();cc.classList.remove('over');if(e.target.type==='file')e.target.value=''}};
+cc.querySelector('input').addEventListener('change',guard,true);cc.addEventListener('drop',guard,true);
+// one drop box
+const need={pending:'Ticket No, Days Old, Franchise Name, Call Type, Service Executive Name, Pending Reason',dd:'Same file as pending calls, plus Call Book Date',appt:'Ticket, BSE Name, Visit Status, Franchise Name',css:'TicketNo, Feedback, Franchise, FRName',nr:'Negative Response Date, Ticket No, FrCode, Franchise Name, Call Type',closedsrc:'Ticket No, FrCode, Soft Closure Date, Status, Call Type'};
+for(const k in need){const c=document.querySelector('.card[data-k="'+k+'"]');c.querySelector('.ct').insertAdjacentHTML('afterend','<div class="need">Needs: '+need[k]+'</div>')}
+const rules=[['closedsrc','ticket no','frcode','soft closure date','status'],['nr','negative response date','ticket no'],['css','feedback','ticketno','frname'],['pending','ticket no','days old'],['appt','visit status','franchise name']];
+const drop=el('<div class="drop"><b>Drop your portal Excel files here</b><p>One or several. Each file is sorted into the right report by its column names.</p><label class="btn">Choose Excel files<input type="file" multiple accept=".xlsx,.xlsm,.xls" hidden></label><p id="dropMsg" role="status"></p></div>');
+$('cards').before(drop);
+async function take(files){if(!window.XLSX){$('dropMsg').textContent='The Excel reader did not load. Connect to the internet and reload.';return}const out=[];for(const f of [...files]){let k;try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const a=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
+ k=(rules.find(([,...m])=>a.some(r=>{const h=r.map(norm);return m.every(x=>h.includes(x))}))||[])[0]}catch(x){}
+ if(!k){let near;try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});for(const r of XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''})){const h=r.map(norm);for(const [key,...c] of rules){const miss=c.filter(x=>!h.includes(x)),score=1-miss.length/c.length;if(score>.5&&score>(near?.score||0))near={key,miss,score}}}}catch(x){}
+ if(near){out.push(f.name+': looks like '+document.querySelector('.card[data-k="'+near.key+'"] .ct').firstChild.textContent+', but these columns are missing: '+near.miss.join(', '));continue}
+ out.push(f.name+': not recognised. Check it is a portal export with the report on the first sheet (columns are listed on each card).');continue}
+ const dt=new DataTransfer();dt.items.add(f);const i=document.querySelector('.card[data-k="'+k+'"] input');i.files=dt.files;const m=$('msg');m.textContent='';m.className='';i.dispatchEvent(new Event('change'));
+ for(let n=0;n<100&&(!n||m.textContent.startsWith('Reading'));n++)await new Promise(r=>setTimeout(r,150));
+ out.push(!m.textContent?f.name+': skipped':m.className==='err'?f.name+': '+m.textContent:f.name+' → '+document.querySelector('.card[data-k="'+k+'"] .ct').firstChild.textContent)}
+ $('dropMsg').textContent=out.join('\n')}
+drop.querySelector('input').onchange=e=>{take(e.target.files).then(()=>e.target.value='')};
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');take(e.dataTransfer.files)};
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>e.preventDefault());
+// typed vs from-PDF marking
+new MutationObserver(()=>{let s={};try{s=JSON.parse(localStorage.getItem('ap_tk'))||{}}catch(e){}
+ [...$('tk').rows].slice(1).forEach(r=>[10,11,12,13].forEach(i=>{const f=r.cells[i]?.firstChild;if(f?.classList)f.classList.toggle('typed',s[r.cells[1].textContent]?.[i]!==undefined)}))}).observe($('tk'),{childList:true,subtree:true});
+document.addEventListener('input',e=>{if(e.target.matches('#tk input,#tk textarea,#rpF input,#rpF textarea,#mlF input')){e.target.classList.remove('pdf');e.target.classList.add('typed')}});
+// all three replacement forms in one click
+const all=el('<button class="btn" type="button">Download all 3 replacement files</button>');all.onclick=async()=>{for(const b of document.querySelectorAll('#rp [data-t]')){b.click();await new Promise(r=>setTimeout(r,700))}};
+document.querySelector('#rp .bar').prepend(all);
+})();
+</script>
+<style>
+.ph .chip{display:none}
+#scope{flex-basis:100%;font-size:12.5px;color:var(--mute)}
+.zone{border:2px dashed var(--navy-3);padding:14px;background:#fff}.zone.over{background:var(--accent-soft);border-color:var(--amber)}
+#tk th:nth-child(-n+2),#tk td:nth-child(-n+2){position:sticky;left:0;z-index:2}
+#tk th:first-child,#tk td:first-child{width:190px;min-width:190px;max-width:190px;white-space:normal}
+#tk th:nth-child(2),#tk td:nth-child(2){left:190px}#tk th:nth-child(-n+2){z-index:3}
+.key{font-size:12.5px;margin:8px 0}.key span{padding:2px 8px;border:1px solid;margin-right:8px}
+</style>
+<script>
+(()=>{const $=id=>document.getElementById(id);
+const scope=document.createElement('div');scope.id='scope';document.querySelector('.gbar').append(scope);
+const show=()=>{const n=document.querySelector('.seg [aria-pressed=true]').textContent,h=location.hash;
+scope.textContent=h==='#mails'?'Executive choice does not change approval mails.':h==='#fmr'?n+': applies to the franchisee list and the ZIP download.':n+': applies to all five reports and the ticket table. AMC commitment shows one executive at a time'+(n==='All'?' (see its own Executive box).':'.')};
+addEventListener('hashchange',show);document.querySelector('.seg').addEventListener('click',show);show();
+const zone=(z,input,title)=>{if(!z)return;z.classList.add('zone');z.insertAdjacentHTML('afterbegin','<b style="display:block">'+title+'</b>');
+z.ondragover=e=>{e.preventDefault();z.classList.add('over')};z.ondragleave=()=>z.classList.remove('over');
+z.ondrop=e=>{e.preventDefault();z.classList.remove('over');const f=e.dataTransfer.files[0];if(!f)return;const d=new DataTransfer();d.items.add(f);input.files=d.files;input.dispatchEvent(new Event('change'))}};
+zone($('mlPdfRow'),$('mlPdf'),'Drop the SAP call PDF here. It is read on this computer.');
+zone($('rpPdf').closest('p'),$('rpPdf'),'Drop the SAP call PDF here (not a scan or photo).');
+zone($('fmFile').closest('.upl'),$('fmFile'),'Drop the AP Parameter Dashboard (.xlsx) here');
+const names={pending:'Pending Calls',dd:'Pending Calls',appt:'Appointments',css:'CSS',nr:'Negative Response',closedsrc:'Soft Closure'};
+for(const k in names)document.querySelector('.card[data-k="'+k+'"] .up b').textContent='Drop or choose '+names[k]+' Excel';
+const key='<p class="key"><span style="background:#e3efff">Blue: read from SAP PDF</span><span style="background:#fff4d6">Yellow: typed by you</span></p>';
+$('rpF').insertAdjacentHTML('beforebegin',key);$('mlF').insertAdjacentHTML('beforebegin',key);
+$('cstat').addEventListener('click',e=>{if(e.target.dataset.clear&&!confirm('Clear the closed calls file and any counts you typed?'))e.stopImmediatePropagation()},true);
+for(const id of ['tk','amcT'])$(id).addEventListener('keydown',e=>{if(e.key!=='Enter'||e.shiftKey||!e.target.matches('input,textarea'))return;e.preventDefault();const td=e.target.closest('td'),r=td.parentElement.nextElementSibling;r?.cells[td.cellIndex]?.querySelector('input,textarea')?.focus()});
 })();
 </script>
 </body>
